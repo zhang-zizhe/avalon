@@ -108,7 +108,11 @@ export function hostCommand(r, c) {
   switch (c.type) {
     case 'setting': {
       if (r.game) return '游戏进行中不能修改设置';
-      if (!(c.key in r.settings)) return '未知设置';
+      if (!(c.key in G.defaultSettings())) return '未知设置';
+      if (c.key === 'preset' && !c.value) {
+        // 切换到自定义时，从当前人数的标准配置开始改
+        Object.assign(r.settings, G.effectiveSettings(r.players.length, { ...r.settings, preset: true }));
+      }
       r.settings[c.key] = !!c.value;
       return null;
     }

@@ -22,6 +22,35 @@ test('人数配置与任务人数符合标准规则', () => {
   }
 });
 
+test('标准配置按人数自动决定角色', () => {
+  const sorted = (n) => G.buildRoleList(n, G.defaultSettings()).slice().sort().join(',');
+  const exp = {
+    5: ['merlin', 'percival', 'servant', 'morgana', 'assassin'],
+    6: ['merlin', 'percival', 'servant', 'servant', 'morgana', 'assassin'],
+    7: ['merlin', 'percival', 'servant', 'servant', 'morgana', 'oberon', 'assassin'],
+    8: ['merlin', 'percival', 'servant', 'servant', 'servant', 'morgana', 'assassin', 'minion'],
+    9: ['merlin', 'percival', 'servant', 'servant', 'servant', 'servant', 'mordred', 'morgana', 'assassin'],
+    10: ['merlin', 'percival', 'servant', 'servant', 'servant', 'servant', 'mordred', 'morgana', 'oberon', 'assassin'],
+  };
+  for (let n = 5; n <= 10; n++) {
+    assert.equal(sorted(n), exp[n].slice().sort().join(','), `${n}人`);
+    assert.equal(G.validateSetup(n, G.defaultSettings()), null);
+    const g = G.newGame(ids(n), G.defaultSettings());
+    assert.equal(Object.values(g.roles).sort().join(','), exp[n].slice().sort().join(','));
+  }
+  // 标准配置下，手动开关被忽略
+  assert.equal(sorted(5), G.buildRoleList(5, { ...G.defaultSettings(), mordred: true, oberon: true }).slice().sort().join(','));
+  // 关闭标准配置后按手动开关
+  const custom = { preset: false, percival: false, morgana: false, mordred: true, oberon: false, lady: false };
+  assert.deepEqual(G.buildRoleList(5, custom).slice().sort(), ['assassin', 'merlin', 'mordred', 'servant', 'servant']);
+  // 房间：关闭标准配置时，从当前人数的标准配置开始
+  const r = R.createRoom({ code: '1', roomId: 'x', hostDev: 'H', hostName: 'h' });
+  for (let i = 1; i < 10; i++) R.deviceMessage(r, `D${i}`, { kind: 'join', name: `p${i}` }, 'k');
+  assert.equal(R.hostCommand(r, { type: 'setting', key: 'preset', value: false }), null);
+  assert.equal(r.settings.mordred, true);
+  assert.equal(r.settings.oberon, true);
+});
+
 test('角色数量校验', () => {
   const s = { percival: true, morgana: true, mordred: true, oberon: false, lady: false };
   assert.ok(G.validateSetup(5, s)); // 5人只有2个坏人，刺客+莫甘娜+莫德雷德=3

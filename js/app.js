@@ -1,4 +1,4 @@
-import { ROLES, TEAM_NAME, SETUP, REASON_TEXT, validateSetup, buildRoleList, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { ROLES, TEAM_NAME, SETUP, STANDARD, REASON_TEXT, validateSetup, buildRoleList, effectiveSettings, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { BROKERS, HostSession, DeviceSession, randomId } from './net.js';
 import { generateIdentity } from './crypto.js';
 
@@ -390,6 +390,25 @@ function compositionText(list) {
   return `<div class="comp"><div class="good">好人 ${ng}：${part('good')}</div><div class="evil">坏人 ${list.length - ng}：${part('evil')}</div></div>`;
 }
 
+const SHORT = { servant: '忠臣', minion: '爪牙' };
+function standardTable(highlight) {
+  const part = (list, team) => {
+    const count = {};
+    list.filter((r) => ROLES[r].team === team).forEach((r) => (count[r] = (count[r] || 0) + 1));
+    return Object.keys(count)
+      .map((r) => `${SHORT[r] || ROLES[r].name}${count[r] > 1 ? '×' + count[r] : ''}`)
+      .join(' ');
+  };
+  const rows = Object.keys(STANDARD)
+    .map(Number)
+    .map((n) => {
+      const list = buildRoleList(n, { preset: true });
+      return `<tr class="${n === highlight ? 'hl' : ''}"><th>${n}人</th><td class="good">${part(list, 'good')}</td><td class="evil">${part(list, 'evil')}</td></tr>`;
+    })
+    .join('');
+  return `<div class="table-wrap"><table class="std-table"><tr><th></th><th>好人</th><th>坏人</th></tr>${rows}</table></div>`;
+}
+
 function renderLobby(v) {
   const n = v.players.length;
   const me = v.you.pid;
@@ -415,11 +434,22 @@ function renderLobby(v) {
     .join('');
 
   const s = v.settings;
-  const opts = OPTIONAL.map(([k, label, desc]) =>
-    host
-      ? `<label class="toggle"><input type="checkbox" data-setting="${k}" ${s[k] ? 'checked' : ''}><span class="tg-text"><b>${label}</b><small>${desc}</small></span></label>`
-      : `<div class="toggle ro ${s[k] ? 'on' : ''}"><span class="tg-dot">${s[k] ? '✓' : ''}</span><span class="tg-text"><b>${label}</b><small>${desc}</small></span></div>`
-  ).join('');
+  const preset = !!s.preset;
+  const eff = effectiveSettings(n, s);
+  const toggle = (k, label, desc, on, editable) =>
+    editable
+      ? `<label class="toggle"><input type="checkbox" data-setting="${k}" ${on ? 'checked' : ''}><span class="tg-text"><b>${label}</b><small>${desc}</small></span></label>`
+      : `<div class="toggle ro ${on ? 'on' : ''}"><span class="tg-dot">${on ? '✓' : ''}</span><span class="tg-text"><b>${label}</b><small>${desc}</small></span></div>`;
+  const presetRow = toggle('preset', '📋 标准配置（推荐）', '按人数自动决定角色，关闭后可自定义', preset, host);
+  const roleRows = OPTIONAL.filter(([k]) => k !== 'lady')
+    .filter(() => !preset || STANDARD[n])
+    .map(([k, label, desc]) => toggle(k, label, desc, preset ? eff[k] : s[k], host && !preset))
+    .join('');
+  const ladyRow = OPTIONAL.filter(([k]) => k === 'lady')
+    .map(([k, label, desc]) => toggle(k, label, desc, s[k], host))
+    .join('');
+  const opts = `${presetRow}${preset && roleRows ? `<p class="hint">${n} 人标准配置的特殊角色：</p>` : ''}${roleRows}${ladyRow}
+    <details class="std"><summary>各人数的标准配置</summary>${standardTable(n)}</details>`;
 
   let comp = '';
   if (n >= MIN_PLAYERS && n <= MAX_PLAYERS) {

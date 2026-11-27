@@ -31,13 +31,36 @@ export function failsNeeded(n, questIndex) {
   return n >= 7 && questIndex === 3 ? 2 : 1;
 }
 
+// 通用标准配置：按人数固定特殊角色（梅林、刺客必有，其余用忠臣 / 爪牙补齐）
+//  5人：梅林 派西维尔 忠臣×1 | 莫甘娜 刺客
+//  6人：梅林 派西维尔 忠臣×2 | 莫甘娜 刺客
+//  7人：梅林 派西维尔 忠臣×2 | 莫甘娜 奥伯伦 刺客
+//  8人：梅林 派西维尔 忠臣×3 | 莫甘娜 刺客 爪牙×1
+//  9人：梅林 派西维尔 忠臣×4 | 莫德雷德 莫甘娜 刺客
+// 10人：梅林 派西维尔 忠臣×4 | 莫德雷德 莫甘娜 奥伯伦 刺客
+export const STANDARD = {
+  5: { percival: true, morgana: true, mordred: false, oberon: false },
+  6: { percival: true, morgana: true, mordred: false, oberon: false },
+  7: { percival: true, morgana: true, mordred: false, oberon: true },
+  8: { percival: true, morgana: true, mordred: false, oberon: false },
+  9: { percival: true, morgana: true, mordred: true, oberon: false },
+  10: { percival: true, morgana: true, mordred: true, oberon: true },
+};
+
 export function defaultSettings() {
-  return { percival: true, morgana: true, mordred: false, oberon: false, lady: false };
+  return { preset: true, percival: true, morgana: true, mordred: false, oberon: false, lady: false };
+}
+
+// preset=true 时角色由人数决定；湖中仙女始终由房主单独选择
+export function effectiveSettings(n, s) {
+  if (s.preset && STANDARD[n]) return { ...s, ...STANDARD[n] };
+  return s;
 }
 
 export function buildRoleList(n, s) {
   const cfg = SETUP[n];
   if (!cfg) return null;
+  s = effectiveSettings(n, s);
   const good = ['merlin'];
   if (s.percival) good.push('percival');
   while (good.length < cfg.good) good.push('servant');
@@ -54,6 +77,7 @@ export function validateSetup(n, s) {
   if (n < MIN_PLAYERS) return `至少需要 ${MIN_PLAYERS} 名玩家（当前 ${n} 人）`;
   if (n > MAX_PLAYERS) return `最多 ${MAX_PLAYERS} 名玩家（当前 ${n} 人）`;
   const cfg = SETUP[n];
+  s = effectiveSettings(n, s);
   const evilSpecial = 1 + (s.morgana ? 1 : 0) + (s.mordred ? 1 : 0) + (s.oberon ? 1 : 0);
   if (evilSpecial > cfg.evil) {
     return `${n} 人局只有 ${cfg.evil} 个坏人，但选了 ${evilSpecial} 个坏人角色（刺客${s.morgana ? '、莫甘娜' : ''}${s.mordred ? '、莫德雷德' : ''}${s.oberon ? '、奥伯伦' : ''}），请减少`;
@@ -85,6 +109,7 @@ export function newGame(ids, settings, opts = {}) {
   const n = ids.length;
   const err = validateSetup(n, settings);
   if (err) throw new Error(err);
+  settings = effectiveSettings(n, settings);
   const roleList = opts.roles || shuffle(buildRoleList(n, settings));
   const roles = {};
   ids.forEach((id, i) => { roles[id] = roleList[i]; });
