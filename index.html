@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14121c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="线下聚会用的阿瓦隆：每人用自己的手机加入同一个房间码，自动发身份、投票、执行任务。">
+  <title>阿瓦隆 Avalon</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 首页 -->
+    <section id="home" class="screen">
+      <div class="home-hero">
+        <div class="logo">🏰</div>
+        <h1>阿瓦隆</h1>
+        <p class="sub">线下聚会 · 每人一部手机 · 标准规则</p>
+      </div>
+
+      <div id="resume-box"></div>
+
+      <div class="card">
+        <label class="field">
+          <span>你的名字</span>
+          <input id="name-input" maxlength="12" placeholder="输入昵称" autocomplete="nickname">
+        </label>
+      </div>
+
+      <div class="card">
+        <h2>加入房间</h2>
+        <div class="join-row">
+          <input id="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="4 位房间码" autocomplete="off">
+          <button id="join-btn" class="btn primary">加入</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>创建房间</h2>
+        <label class="check"><input type="checkbox" id="host-plays" checked> 我也参与游戏</label>
+        <p class="hint">不勾选则本机只作为公共记分屏（例如放在桌子中间的平板）。</p>
+        <button id="create-btn" class="btn gold block">创建新房间</button>
+      </div>
+
+      <div class="home-links">
+        <button class="btn ghost" data-open="rules">📖 游戏规则</button>
+        <button class="btn ghost" data-open="howto">❓ 使用说明</button>
+      </div>
+
+      <details class="card small">
+        <summary>连接设置</summary>
+        <label class="field">
+          <span>服务器线路（同一房间的人必须选同一条）</span>
+          <select id="broker-select"></select>
+        </label>
+        <p class="hint">如果一直显示“连接中”，可以全体换一条线路再试。</p>
+      </details>
+      <p class="foot">无需下载 · 无需注册 · 身份信息端到端加密</p>
+    </section>
+
+    <!-- 房间 -->
+    <section id="room" class="screen hidden">
+      <header class="topbar">
+        <button class="code-chip" data-open="share" title="邀请">
+          <span class="lbl">房间</span><b id="room-code">----</b>
+        </button>
+        <span id="conn" class="conn"></span>
+        <div class="top-actions">
+          <button class="icon-btn" data-open="role" id="role-btn" title="我的身份">🎭<span>身份</span></button>
+          <button class="icon-btn" data-open="history" title="记录">📜<span>记录</span></button>
+          <button class="icon-btn" data-open="rules" title="规则">📖<span>规则</span></button>
+          <button class="icon-btn" data-open="menu" title="菜单">⋯<span>更多</span></button>
+        </div>
+      </header>
+      <div id="banner"></div>
+      <main id="room-main"></main>
+      <footer id="action-bar"></footer>
+    </section>
+  </div>
+
+  <!-- 弹窗 -->
+  <div id="modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3 id="modal-title"></h3>
+        <button class="close" data-close aria-label="关闭">✕</button>
+      </div>
+      <div id="modal-body" class="sheet-body"></div>
+    </div>
+  </div>
+
+  <!-- 结果展示 -->
+  <div id="overlay" class="overlay hidden"></div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- 规则 -->
+  <template id="rules-tpl">
+    <div class="rules">
+      <nav class="toc">
+        <a href="#r-intro">简介</a><a href="#r-setup">人数配置</a><a href="#r-roles">角色</a><a href="#r-flow">流程</a><a href="#r-win">胜负</a><a href="#r-lady">湖中仙女</a><a href="#r-etiquette">注意事项</a><a href="#r-night">夜晚念词</a>
+      </nav>
+
+      <h4 id="r-intro">一、游戏简介</h4>
+      <p>《阿瓦隆》是 5–10 人的阵营推理游戏。玩家被秘密分成两个阵营：</p>
+      <ul>
+        <li><b class="good">正义方（亚瑟的忠臣）</b>：目标是成功完成 <b>3</b> 次任务。好人之间互相不知道身份。</li>
+        <li><b class="evil">邪恶方（莫德雷德的爪牙）</b>：目标是让 <b>3</b> 次任务失败，或者在最后<b>刺杀梅林</b>。坏人之间互相认识。</li>
+      </ul>
+      <p>游戏共 5 个任务，每个任务由当前队长挑选队员出发，全员投票决定是否同意，队员再秘密决定任务成功或失败。所有讨论、指控、辩解、说谎都面对面进行。</p>
+
+      <h4 id="r-setup">二、人数与阵营配置</h4>
+      <div class="table-wrap">
+      <table>
+        <tr><th>人数</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr>
+        <tr><th class="good">好人</th><td>3</td><td>4</td><td>4</td><td>5</td><td>6</td><td>6</td></tr>
+        <tr><th class="evil">坏人</th><td>2</td><td>2</td><td>3</td><td>3</td><td>3</td><td>4</td></tr>
+      </table>
+      </div>
+      <p><b>每个任务需要的队员人数：</b></p>
+      <div class="table-wrap">
+      <table>
+        <tr><th>人数</th><th>任务1</th><th>任务2</th><th>任务3</th><th>任务4</th><th>任务5</th></tr>
+        <tr><th>5</th><td>2</td><td>3</td><td>2</td><td>3</td><td>3</td></tr>
+        <tr><th>6</th><td>2</td><td>3</td><td>4</td><td>3</td><td>4</td></tr>
+        <tr><th>7</th><td>2</td><td>3</td><td>3</td><td>4★</td><td>4</td></tr>
+        <tr><th>8</th><td>3</td><td>4</td><td>4</td><td>5★</td><td>5</td></tr>
+        <tr><th>9</th><td>3</td><td>4</td><td>4</td><td>5★</td><td>5</td></tr>
+        <tr><th>10</th><td>3</td><td>4</td><td>4</td><td>5★</td><td>5</td></tr>
+      </table>
+      </div>
+      <p>★ 7 人及以上时，<b>第 4 个任务需要至少 2 张「失败」</b>才算失败；其余任务只要出现 1 张「失败」就失败。</p>
+
+      <h4 id="r-roles">三、角色介绍</h4>
+      <p>梅林和刺客是每局必有的角色，其余特殊角色由房主在开局前选择；剩下的位置由「亚瑟的忠臣」和「莫德雷德的爪牙」补齐。</p>
+      <div class="role-list">
+        <div class="role-item good"><b>🔮 梅林</b>（正义）<br>知道所有坏人是谁（<b>莫德雷德除外</b>，奥伯伦也会被梅林看到）。梅林要引导好人，但不能暴露自己——如果好人完成了 3 个任务，刺客仍可以刺杀梅林来翻盘。</div>
+        <div class="role-item good"><b>🛡️ 派西维尔</b>（正义，可选）<br>知道梅林是谁。如果场上有莫甘娜，派西维尔会看到<b>两个人</b>（梅林和莫甘娜），但分不清谁是真梅林。他的任务是保护梅林。</div>
+        <div class="role-item good"><b>⚔️ 亚瑟的忠臣</b>（正义）<br>没有任何额外信息，靠发言和投票推理。</div>
+        <div class="role-item evil"><b>🗡️ 刺客</b>（邪恶）<br>认识坏人同伴。如果好人完成了 3 个任务，刺客（可以和坏人同伴公开商量）指认一名玩家为梅林，刺中则坏人获胜。</div>
+        <div class="role-item evil"><b>🌙 莫甘娜</b>（邪恶，可选）<br>在派西维尔眼中伪装成梅林，用来迷惑派西维尔。</div>
+        <div class="role-item evil"><b>😈 莫德雷德</b>（邪恶，可选）<br>梅林看不到他，是隐藏最深的坏人。</div>
+        <div class="role-item evil"><b>👁️ 奥伯伦</b>（邪恶，可选）<br>不认识其他坏人，其他坏人也不认识他；但梅林能看到他。</div>
+        <div class="role-item evil"><b>🦹 莫德雷德的爪牙</b>（邪恶）<br>普通坏人，认识其他坏人（奥伯伦除外）。</div>
+      </div>
+      <p class="hint">推荐：5–6 人用「梅林、派西维尔、莫甘娜、刺客」；7 人以上可加入莫德雷德或奥伯伦，并开启湖中仙女。坏人特殊角色数量不能超过坏人总数。</p>
+
+      <h4 id="r-flow">四、游戏流程</h4>
+      <ol>
+        <li><b>确认身份（夜晚）</b>：网页自动给每个人发身份，并告诉你应该知道的信息。看完后点「我记住了」。</li>
+        <li><b>组队</b>：首任队长随机产生。队长按本轮任务人数挑选队员（可以选自己）。挑选前后大家可以自由讨论。</li>
+        <li><b>投票</b>：所有人（包括队长）同时对这支队伍投「赞成」或「反对」，全员投完后公开每个人的票。
+          <ul>
+            <li><b>超过半数赞成</b>（平票算否决）→ 队伍出发执行任务。</li>
+            <li>否则 → 队长交给<b>下一位（顺时针）</b>，重新组队。</li>
+            <li>同一个任务内<b>连续 5 次组队被否决</b>，邪恶方直接获胜。</li>
+          </ul>
+        </li>
+        <li><b>执行任务</b>：队员秘密选择「成功」或「失败」。
+          <ul>
+            <li><b class="good">好人只能选「成功」</b>；<b class="evil">坏人可以选「成功」或「失败」</b>。</li>
+            <li>只公布失败票的数量，不公布是谁出的。</li>
+          </ul>
+        </li>
+        <li>任务结束后，队长交给下一位，进入下一个任务。重复 2–4 步。</li>
+      </ol>
+
+      <h4 id="r-win">五、胜负条件</h4>
+      <ul>
+        <li>3 个任务失败 → <b class="evil">邪恶方胜利</b>。</li>
+        <li>同一任务连续 5 次组队被否决 → <b class="evil">邪恶方胜利</b>。</li>
+        <li>3 个任务成功 → 进入<b>刺杀阶段</b>：坏人可以公开讨论，由刺客指认一名玩家为梅林。
+          <ul><li>刺中梅林 → <b class="evil">邪恶方胜利</b>；</li><li>没刺中 → <b class="good">正义方胜利</b>。</li></ul>
+        </li>
+      </ul>
+
+      <h4 id="r-lady">六、湖中仙女（可选扩展，推荐 7 人以上）</h4>
+      <ul>
+        <li>开局时交给<b>首任队长右手边</b>（逆时针方向）的玩家。</li>
+        <li>在第 2、3、4 个任务结束后（游戏未结束时），持有者选一名玩家，<b>秘密查看他的阵营</b>（只知道好/坏，不知道具体角色）。</li>
+        <li>持有者可以公开说出任何结果——<b>可以说谎</b>。</li>
+        <li>之后湖中仙女交给被查验的人。曾经持有过湖中仙女的人不能被查验。</li>
+      </ul>
+
+      <h4 id="r-etiquette">七、注意事项</h4>
+      <ul>
+        <li>不能把自己的手机屏幕给别人看，也不能用截图/拍照来证明身份。</li>
+        <li>看身份时请遮挡屏幕、调低亮度。</li>
+        <li>可以说谎、伪装、诈身份——这是游戏的一部分。</li>
+        <li>投票、执行任务都在手机上同时进行，结果自动统计，不用再传纸条。</li>
+      </ul>
+
+      <h4 id="r-night">八、传统夜晚念词（网页已自动完成，供参考）</h4>
+      <p class="quote">“所有人闭眼，握拳放在面前。<br>
+      坏人（奥伯伦除外）睁眼，互相确认同伴……坏人闭眼。<br>
+      坏人（莫德雷德除外）竖起大拇指。梅林睁眼，记住这些人……梅林闭眼，坏人放下拇指。<br>
+      梅林和莫甘娜竖起大拇指。派西维尔睁眼，记住这两个人……派西维尔闭眼，放下拇指。<br>
+      所有人睁眼。”</p>
+    </div>
+  </template>
+
+  <template id="howto-tpl">
+    <div class="rules">
+      <ol>
+        <li><b>建房</b>：一个人点「创建新房间」，得到一个 <b>4 位房间码</b>。</li>
+        <li><b>加入</b>：其他人用自己手机打开同一个网址，输入房间码；或者扫房主屏幕上的二维码。</li>
+        <li><b>排座位</b>：房主在大厅里用 ↑↓ 把玩家按<b>大家实际围坐的顺时针顺序</b>排好——队长会按这个顺序轮换。</li>
+        <li><b>选角色</b>：房主勾选派西维尔、莫甘娜、莫德雷德、奥伯伦、湖中仙女，然后点「开始游戏」。</li>
+        <li><b>看身份</b>：每人点卡片查看自己的身份（注意遮挡），点「我记住了」。之后随时可以点右上角「🎭 身份」再看。</li>
+        <li><b>玩</b>：队长在手机上选队员，所有人在手机上投票；队员在手机上执行任务。讨论面对面进行。点「📜 记录」可以查看每一轮的组队和投票。</li>
+        <li><b>再来一局</b>：一局结束后房主点「再来一局」，房间码不变，大家不用重新加入。</li>
+      </ol>
+      <h4>常见问题</h4>
+      <ul>
+        <li><b>不小心关掉了网页？</b> 重新打开同一个链接（或输入同一个房间码）就能回到游戏，身份不变。</li>
+        <li><b>房主手机</b>保存着整局游戏，请保持屏幕常亮、不要退出浏览器（网页会尽量阻止自动锁屏）。房主即使刷新网页也能恢复。</li>
+        <li><b>有人手机没电了？</b> 让他用别的设备打开链接加入，房主在「⋯ 更多 → 管理玩家」里把座位交给新设备。</li>
+        <li><b>一直连不上？</b> 首页「连接设置」里全体换一条服务器线路。</li>
+        <li><b>安全吗？</b> 网页通过公共服务器转发消息，每台手机和房主之间的消息都经过端到端加密，别人无法偷看身份。</li>
+      </ul>
+    </div>
+  </template>
+
+  <script src="vendor/mqtt.min.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

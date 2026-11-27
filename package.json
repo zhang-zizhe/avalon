@@ -1,0 +1,11 @@
+{
+  "name": "avalon",
+  "version": "1.0.0",
+  "private": true,
+  "description": "线下聚会用的阿瓦隆网页：每人一部手机，一个房间码，标准规则",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "license": "MIT"
+}
