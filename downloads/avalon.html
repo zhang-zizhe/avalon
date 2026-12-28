@@ -412,7 +412,7 @@ body.home main{display:grid;align-items:center}
     ]
   ],
   "crest": "<path fill=\"#f8d696\" d=\"M133 30h4l2-27-4-3-4 3zm-12 1h28l4-4v8h-16v9h-4v-9h-16v-8z\"/><circle cx=\"135\" cy=\"45\" r=\"3\" fill=\"#efd29b\"/>",
-  "version": "2.0.0",
+  "version": "2.0.1",
   avatar:()=>'<i class="sigil" aria-hidden="true">♞</i>'
 };
 </script><script>'use strict';
@@ -676,6 +676,14 @@ function translateRecords(...sources){
 }
 function refreshRecords(){
   for(const [object,key,source] of fields) object[key]=tr(source);
+}
+// Earlier releases stored a nickname without saying whether it came from the dice.
+// Only legacy combinations from the exact game word list are treated as rolls.
+function isRolledName(saved,marker){
+  if(!saved||saved===marker)return true;
+  if(marker!=null)return false;
+  const [prefixes,suffixes]=GAME.names;
+  return prefixes.some(a=>suffixes.some(b=>a+b===saved));
 }
 function randomName(){
   const pick=list=>list[Math.floor(Math.random()*list.length)];
@@ -3328,8 +3336,16 @@ window.AvalonWeb=(()=>{
 const $=s=>document.querySelector(s), main=$('main'),modal=$('#modal');
 const phone=$('meta[name="phone"]')?.content;
 const web=window.AvalonWeb;
-let automaticName=!localStorage.avalonAlias||localStorage.avalonAliasAuto===localStorage.avalonAlias;
-let name=automaticName?randomName():localStorage.avalonAlias;
+function legacyAlias(){
+  try{
+    const v=JSON.parse(localStorage.getItem('avalon.name'));
+    if(typeof v==='string'&&v.length<=10)return v;
+  }catch{}
+  return '';
+}
+const savedAlias=localStorage.avalonAlias||legacyAlias();
+let automaticName=isRolledName(savedAlias,localStorage.avalonAliasAuto??'');
+let name=automaticName?randomName():savedAlias;
 let code=new URL(location.href).searchParams.get('room')||'';
 let session=web?web.resume:JSON.parse(sessionStorage.avalonSeat||'null');
 if(code&&session?.code!==code) session=null;

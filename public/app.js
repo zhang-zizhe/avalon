@@ -2,8 +2,16 @@
 const $=s=>document.querySelector(s), main=$('main'),modal=$('#modal');
 const phone=$('meta[name="phone"]')?.content;
 const web=window.AvalonWeb;
-let automaticName=!localStorage.avalonAlias||localStorage.avalonAliasAuto===localStorage.avalonAlias;
-let name=automaticName?randomName():localStorage.avalonAlias;
+function legacyAlias(){
+  try{
+    const v=JSON.parse(localStorage.getItem('avalon.name'));
+    if(typeof v==='string'&&v.length<=10)return v;
+  }catch{}
+  return '';
+}
+const savedAlias=localStorage.avalonAlias||legacyAlias();
+let automaticName=isRolledName(savedAlias,localStorage.avalonAliasAuto??'');
+let name=automaticName?randomName():savedAlias;
 let code=new URL(location.href).searchParams.get('room')||'';
 let session=web?web.resume:JSON.parse(sessionStorage.avalonSeat||'null');
 if(code&&session?.code!==code) session=null;

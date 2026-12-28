@@ -13,13 +13,13 @@
 | 方式 | 操作 |
 | --- | --- |
 | [网页联机](https://zizhe.io/avalon/) | 点「创建房间」。朋友扫码、打开邀请链接或在同一线路输入四位房间号。每台手机均需联网，可用移动数据。 |
-| [iPhone 局域网版](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.0) | 只需房主安装 a-Shell mini。其他人连同一 Wi-Fi 或房主的个人热点，用 Safari 加入。 |
-| [电脑局域网版](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.0) | 解压后启动服务，同一网络的手机扫码。 |
-| [单机版](https://zizhe.io/avalon/downloads/avalon-offline.zip?v=2.0.0) | 下载后解压，用电脑浏览器打开 `avalon.html` 与电脑玩家离线对局，也可以在网页点「本机试玩」。 |
+| [iPhone 局域网版](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.1) | 只需房主安装 a-Shell mini。其他人连同一 Wi-Fi 或房主的个人热点，用 Safari 加入。 |
+| [电脑局域网版](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.1) | 解压后启动服务，同一网络的手机扫码。 |
+| [单机版](https://zizhe.io/avalon/downloads/avalon-offline.zip?v=2.0.1) | 下载后解压，用电脑浏览器打开 `avalon.html` 与电脑玩家离线对局，也可以在网页点「本机试玩」。 |
 
 ## 无互联网时如何联机
 
-**全员 iPhone**　房主提前安装 [a-Shell mini](https://apps.apple.com/app/id1543537943) 并打开一次。在「文件」解压[手机包](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.0)，将 `avalon.py` 移到「我的 iPhone → a-Shell mini」。连接相同 Wi-Fi，或让大家连接房主的个人热点。房主在 a-Shell mini 运行以下命令并允许本地网络权限。
+**全员 iPhone**　房主提前安装 [a-Shell mini](https://apps.apple.com/app/id1543537943) 并打开一次。在「文件」解压[手机包](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.1)，将 `avalon.py` 移到「我的 iPhone → a-Shell mini」。连接相同 Wi-Fi，或让大家连接房主的个人热点。房主在 a-Shell mini 运行以下命令并允许本地网络权限。
 
 ```sh
 python3 ~/Documents/avalon.py
@@ -27,7 +27,7 @@ python3 ~/Documents/avalon.py
 
 点「创建房间」。若房主同时开热点，点「本机开热点」让朋友扫码。连不上时，在朋友手机「设置 → 无线局域网 → 热点旁的 ⓘ」查看「路由器」，房主点「手动填 IP」填写该地址。普通 Wi-Fi 请填开房手机的 IP。房主保持前台，勿锁屏、刷新或切后台。部分热点会隔离设备，出发前请试连。[详细手机说明](IPHONE.md)
 
-**电脑开房**　提前安装 Node.js 18+，解压[电脑包](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.0)。运行 `start.bat`、`start.command` 或 `node server.js`，在电脑打开 `http://localhost:1530/` 创建房间。其他人扫码或输入终端显示的局域网网址。在信任的专用网络上允许防火墙访问。[详细电脑说明](LAN.md)
+**电脑开房**　提前安装 Node.js 18+，解压[电脑包](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.1)。运行 `start.bat`、`start.command` 或 `node server.js`，在电脑打开 `http://localhost:1530/` 创建房间。其他人扫码或输入终端显示的局域网网址。在信任的专用网络上允许防火墙访问。[详细电脑说明](LAN.md)
 
 ## 规则与隐私
 

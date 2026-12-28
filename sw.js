@@ -1,4 +1,4 @@
-const version='avalon-static-2.0.0';
+const version='avalon-static-2.0.1';
 const files=[
   "./",
   "./index.html",

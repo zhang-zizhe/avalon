@@ -78,3 +78,12 @@ test('QR modules stay dark even with unfilled toolbar icons',()=>{
   }
   assert.match(source('public/table.css'),/#qr path\{fill:#0a1221/);
 });
+
+test('Only old generated combinations migrate. Explicit nicknames always win.',()=>{
+  const {run}=shell('en');
+  run('const old=GAME.names[0][0]+GAME.names[1][0]');
+  assert.equal(run('isRolledName(old, undefined)'),true);
+  assert.equal(run('isRolledName(old, "")'),false);
+  assert.equal(run('isRolledName("Ada雪", undefined)'),false);
+  assert.equal(run('isRolledName("SkyBear", "SkyBear")'),true);
+});

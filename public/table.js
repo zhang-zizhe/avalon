@@ -21,6 +21,14 @@ function translateRecords(...sources){
 function refreshRecords(){
   for(const [object,key,source] of fields) object[key]=tr(source);
 }
+// Earlier releases stored a nickname without saying whether it came from the dice.
+// Only legacy combinations from the exact game word list are treated as rolls.
+function isRolledName(saved,marker){
+  if(!saved||saved===marker)return true;
+  if(marker!=null)return false;
+  const [prefixes,suffixes]=GAME.names;
+  return prefixes.some(a=>suffixes.some(b=>a+b===saved));
+}
 function randomName(){
   const pick=list=>list[Math.floor(Math.random()*list.length)];
   const [first,last]=language==='zh'?GAME.names:[['Ash','Dusk','Gold','Ivy','Luna','Moss','Pine','Red','Sea','Sky','Snow','Star'],['Fox','Jay','Owl','Raven','Hare','Wolf','Rose','Lynx','Finch','Wren','Bear','Lily']];
