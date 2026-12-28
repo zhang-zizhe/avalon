@@ -87,3 +87,24 @@ test('Only old generated combinations migrate. Explicit nicknames always win.',(
   assert.equal(run('isRolledName("Ada雪", undefined)'),false);
   assert.equal(run('isRolledName("SkyBear", "SkyBear")'),true);
 });
+
+test('A versioned worker replaces stale assets without reloading an active game',async()=>{
+  for(const updating of [false,true]){
+    const navigations=[],registrations=[];
+    const ctx=vm.createContext({
+      document:{currentScript:{dataset:{release:pkg.version},hasAttribute:()=>updating}},
+      location:{protocol:'https:',replace:url=>navigations.push(url)},setTimeout(){},
+      navigator:{serviceWorker:{register(url){
+        registrations.push(url);
+        return Promise.resolve({installing:null,waiting:null});
+      }}}
+    });
+    vm.runInContext(source('web/install.js'),ctx);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(registrations,['./sw.js?release='+pkg.version]);
+    assert.deepEqual(navigations,updating?['./?v='+pkg.version]:[]);
+    const html=source(updating?'update.html':'index.html');
+    assert.ok(html.includes('data-release="'+pkg.version+'"'));
+    assert.ok(html.includes(source('web/install.js')));
+  }
+});

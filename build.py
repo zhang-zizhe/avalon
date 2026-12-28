@@ -40,7 +40,7 @@ if f'"id": "{game}"' not in config:
     raise ValueError("The game id in public/config.js must match package.json")
 write('public/config.js', re.sub(r'"version": "[^"]+"', f'"version": "{version}"', config, count=1))
 for guide in ['README.md', 'README.zh-CN.md', 'IPHONE.md', 'LAN.md']:
-    write(guide, re.sub(r'(\.zip\?v=)[\w.-]+', lambda m: m[1]+version, read(guide)))
+    write(guide, re.sub(r'((?:\.zip|update\.html)\?v=)[\w.-]+', lambda m: m[1]+version, read(guide)))
 
 write('web/engine.js', bundle(web / 'engine.template.js'))
 source = read('public/index.html')
@@ -50,17 +50,38 @@ before += '<meta name="description" content="'+package['description']+'">\n'
 after = '</head>' + source.split('</head>')[1]
 styles = ['public/style.css','public/table.css']
 ui = ['public/config.js','public/en.js','public/data.js','public/table.js']
-scripts = ui+['web/mqtt.min.js','web/crypto.js','web/engine.js','web/online.js','public/app.js','web/install.js']
+scripts = ui+['web/mqtt.min.js','web/crypto.js','web/engine.js','web/online.js','public/app.js']
 icon = 'public/'+package['icon']
 tags = ''.join(f'<link rel="stylesheet" href="{path}?v={version}">\n' for path in styles)
 tags += f'<link rel="icon" href="{icon}">\n'
 tags += ''.join(f'<script defer src="{path}?v={version}"></script>\n' for path in scripts)
+bootstrap = read('web/install.js')
+tags += f'<script data-release="{version}">{bootstrap}</script>\n'
 write('index.html',before+tags+after)
+
+# A stable entry outside the old worker's asset list. It never touches storage
+# or game state. It only waits for this site's current worker before navigating.
+write('update.html',f'''<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Update · {game}</title>
+<style>body{{margin:0;display:grid;place-content:center;min-height:100svh;background:#0b1429;color:#f8d696;font:18px Georgia,serif;text-align:center}}a{{color:#fff1cc}}</style>
+<body><p>✦</p><p id="status">Updating · {version}</p><a id="open" href="./?v={version}">Open game</a>
+<script>
+const pref=localStorage.getItem('boardgames.language.v1');
+if(pref==='zh'||(!pref&&/^zh(?:[-_]|$)/i.test(navigator.language))){{
+ document.documentElement.lang='zh-CN';
+ document.title='更新 · {game}';
+ document.getElementById('status').textContent='正在更新 · {version}';
+ document.getElementById('open').textContent='打开游戏';
+}}
+</script>
+<script data-update data-release="{version}">{bootstrap}</script></body></html>
+''')
 
 # Keep each service worker in its own site scope. No room URLs in the cache.
 assets = ['./','./index.html']+['./'+name for name in styles+scripts+[icon]]
 assets += ['./public/art/'+path.name for path in sorted((public/'art').iterdir()) if path.is_file()]
-write('sw.js',f"const version='{game}-static-{version}';\nconst files="+json.dumps(assets,indent=2)+';\n'+read('web/cache.template.js'))
+write('sw.js',f"const version='{game}-static-{version}';\nconst release='{version}';\nconst files="+json.dumps(assets,indent=2)+';\n'+read('web/cache.template.js'))
 
 body = before+'<meta name="offline" content="true"><style>'+inline_style()+'</style>'+after
 js = ''.join(script(read(path)) for path in ui+['web/engine.js','web/online.js','public/app.js'])

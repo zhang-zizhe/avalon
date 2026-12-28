@@ -1,4 +1,5 @@
-const version='avalon-static-2.0.1';
+const version='avalon-static-2.0.2';
+const release='2.0.2';
 const files=[
   "./",
   "./index.html",
@@ -13,7 +14,6 @@ const files=[
   "./web/engine.js",
   "./web/online.js",
   "./public/app.js",
-  "./web/install.js",
   "./public/moon.svg",
   "./public/art/lake.svg",
   "./public/art/title.woff"
@@ -38,6 +38,10 @@ self.addEventListener('activate',e=>e.waitUntil((async()=>{
 })()));
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
+  // Let a newer HTML release load its own assets even while this worker
+  // still controls the tab. Never put invitation URLs in the cache.
+  const requested=u.searchParams.get('v');
+  if(requested&&requested!==release)return;
   u.search='';
   if(e.request.method!=='GET'||!urls.includes(u.href))return;
   e.respondWith((async()=>{
