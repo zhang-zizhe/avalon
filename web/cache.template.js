@@ -1,0 +1,30 @@
+const urls=files.map(f=>new URL(f,self.registration.scope).href);
+async function refresh(cache,url) {
+  const source=new URL(url);
+  source.searchParams.set('v',version);
+  const response=await fetch(source,{cache:'no-cache'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  await cache.put(url,response.clone());
+  return response;
+}
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(version);
+  await Promise.all(urls.map(url=>refresh(cache,url)));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith('avalon-static-')&&key!==version)await caches.delete(key);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',e=>{
+  const u=new URL(e.request.url);
+  u.search='';
+  if(e.request.method!=='GET'||!urls.includes(u.href))return;
+  e.respondWith((async()=>{
+    const cache=await caches.open(version);
+    if(u.pathname.endsWith('/')||/\.(html|js|css)$/.test(u.pathname)){
+      try{return await refresh(cache,u.href)}catch{}
+    }
+    return (await cache.match(u.href))||fetch(e.request);
+  })());
+});

@@ -1,59 +1,65 @@
-# 阿瓦隆 Avalon · 线下聚会手机版
+# Avalon
 
-在线地址：**https://zhang-zizhe.github.io/avalon/**
+**English** · [简体中文](README.zh-CN.md)
 
-线下聚会玩阿瓦隆，每个人用自己的手机打开网页，输入同一个 **4 位房间码** 即可加入。
-网页自动发身份、告诉每个人夜晚应知道的信息、统计组队投票和任务结果，发言讨论照常面对面进行。
+**[5–10 players · 30–45 min · Play in your browser](https://zizhe.io/avalon/)** · [Report an issue](https://github.com/zhang-zizhe/avalon/issues/new)
 
-## 功能
+Lead a quest, vote on a team and protect Merlin at the Round Table. Choose the standard role mix or customize it. The Lady of the Lake is optional. Arrange seats clockwise. The host can spectate or transfer a seat to a replacement device.
 
-- 标准阿瓦隆规则（5–10 人），网页内附完整中文规则
-- 必有梅林、刺客；可选派西维尔、莫甘娜、莫德雷德、奥伯伦、湖中仙女
-- 一局一个固定房间码，二维码 / 链接邀请；「再来一局」房间码不变
-- 房主按实际围坐顺序（顺时针）排座，队长按座位轮换
-- 投票全员投完后同时公开；任务只公布失败票数（翻牌动画）
-- 同一任务连续 5 次否决坏人获胜；7 人以上第 4 个任务需 2 张失败
-- 游戏记录：每一轮的队长、队员、每个人的投票
-- 刷新 / 断网 / 锁屏后重新打开链接自动回到游戏；房主刷新也能恢复
-- 有人手机没电：用新设备加入，房主把座位交给新设备（身份不变）
-- 房主可以不参与游戏，把一台平板当公共记分屏
-- 无需安装、无需注册、无需自建服务器
+Use one phone per person. The app follows the device language, using Chinese for Chinese locales and English elsewhere. Switch with the top button. Restore automatic selection in the footer.
 
-## 工作原理
+## Pick a table
 
-GitHub Pages 只能托管静态网页，所以手机之间通过**免费的公共 MQTT 服务器**（WebSocket）通信：
+| Mode | How to start |
+| --- | --- |
+| [Online](https://zizhe.io/avalon/) | Choose **Create room**. Friends scan the QR code, open the invite, or use **Join room** and the same server and four-digit code. Each phone needs internet. |
+| [iPhone LAN](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.0) | Only the host needs a-Shell mini. Use one Wi-Fi network or the host’s Personal Hotspot. Guests use Safari. |
+| [Desktop LAN](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.0) | Unzip and start the included server. Join from phones on the same network. |
+| [Offline practice](https://zizhe.io/avalon/downloads/avalon-offline.zip?v=2.0.0) | Open the ZIP’s `avalon.html` on a computer or use **Practice** online. No internet needed for the downloaded practice game. |
 
-- **房主的手机是裁判**：保存完整的游戏状态并执行规则（`js/game.js`、`js/room.js`）。
-- 其他手机只把操作（投票、选人等）发给房主，房主再给每台手机**单独**发送它应该看到的画面。
-- 每台设备生成一对 ECDH 密钥，与房主协商出 AES-GCM 密钥，所有身份信息和操作都**端到端加密**，
-  公共服务器上的其他人看不到身份，也无法冒充玩家。
-- 默认使用 EMQX 公共服务器，首页「连接设置」可切换到 HiveMQ / Mosquitto（同一房间的人要选同一条线路）。
+## LAN without internet
 
-## 文件结构
+**All iPhones.** Before leaving, install [a-Shell mini](https://apps.apple.com/app/id1543537943), open it once, and extract the [iPhone ZIP](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.0) in Files. Move `avalon.py` to **On My iPhone → a-Shell mini**. Enable Personal Hotspot or join a shared Wi-Fi. Once guests connect, run this in a-Shell mini and allow Local Network access.
 
-```
-index.html        页面与规则文本
-css/style.css     样式
-js/game.js        阿瓦隆规则（纯逻辑）
-js/room.js        房间 / 大厅 / 视图（纯逻辑）
-js/crypto.js      端到端加密
-js/net.js         MQTT 通信（房主 / 玩家会话）
-js/app.js         界面
-vendor/           mqtt.js、qrcode-generator（MIT 许可）
-test/             规则单元测试
+```sh
+python3 ~/Documents/avalon.py
 ```
 
-## 本地运行与测试
+Tap **Create room**. When hosting the hotspot too, tap **My hotspot**. Guests scan the QR. If needed, check **Settings → Wi-Fi → ⓘ → Router** on a guest phone and use **Enter IP** on the host. On a normal Wi-Fi network, enter the host’s Wi-Fi IP instead. Keep the host screen awake and in the foreground. Do not refresh it. Some hotspots isolate clients. Test before travelling. [iPhone details](IPHONE.md)
 
-```bash
-python3 -m http.server 8000      # 然后打开 http://localhost:8000
-node --test                       # 运行规则测试
+**Desktop host.** Install Node.js 18+ in advance. Unzip the [desktop ZIP](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.0), open `start.bat` on Windows or `start.command` on macOS, or run `node server.js`. Open `http://localhost:1530/` on the host and create a room. Guests scan the code or open the printed LAN URL. Allow the local firewall prompt on a trusted private network. [LAN details](LAN.md)
+
+## Privacy and play
+
+- For rules, open **Rules** in the app. [Chinese rules](RULES.md)
+- The online host holds the full game state. Public MQTT servers relay encrypted messages and can see metadata such as room codes. Prefer full invites to manually entered codes and play with people you trust.
+- Keep the host tab open. LAN uses plain HTTP on the local network. Do not forward its port to the internet. Online and LAN rooms are separate.
+
+## Repository
+
+```text
+game.js         Rules and private player views
+rooms.js        Room lifecycle, seats, bots and QR invites
+public/         Interface, artwork, game data and translations
+web/            Encrypted online transport, referee and cache templates
+server.js       Desktop LAN server
+iphone/         a-Shell mini launcher and local relay
+vendor/         QR code and font licenses
+test/           Rules, networking and packaging tests
+build.py        Build all editions with Python
+downloads/      iPhone, desktop and single-player bundles
 ```
 
-本地调试时可以用 `?broker=ws://localhost:端口/mqtt` 指定自己的 MQTT 服务器。
+With Python 3.9+ and Node.js 18+ installed, no npm packages are required.
 
-## 部署到 GitHub Pages
+```sh
+python3 build.py
+node --test
+node server.js
+```
 
-仓库 Settings → Pages → Build and deployment → Source 选 **Deploy from a branch**，
-Branch 选 `main`（或包含本代码的分支）和 `/ (root)`，保存后约 1 分钟即可在
-`https://zhang-zizhe.github.io/avalon/` 访问。
+Serve the repository root with `python3 -m http.server 8000 --bind 127.0.0.1` for a Pages preview. Publish the root over HTTPS. Change the version in `package.json`, rebuild and commit the generated files together. Do not edit `index.html`, `web/engine.js` or `sw.js` directly.
+
+## Personal use
+
+Unofficial, independent adaptation of the game by Don Eskridge. For personal entertainment only. No commercial use. Please support the official release. [Disclaimer and licenses](NOTICE.md)

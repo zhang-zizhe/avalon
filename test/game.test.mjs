@@ -1,8 +1,8 @@
 // 运行：node --test test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as G from '../js/game.js';
-import * as R from '../js/room.js';
+import G from '../game.js';
+import R from '../rooms.js';
 
 const ids = (n) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 
