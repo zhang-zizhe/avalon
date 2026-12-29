@@ -1,5 +1,5 @@
-const version='avalon-static-2.1.0';
-const release='2.1.0';
+const version='avalon-static-2.1.1';
+const release='2.1.1';
 const files=[
   "./",
   "./index.html",

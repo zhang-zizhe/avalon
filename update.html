@@ -2,17 +2,17 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>Update · avalon</title>
 <style>body{margin:0;display:grid;place-content:center;min-height:100svh;background:#0b1429;color:#f8d696;font:18px Georgia,serif;text-align:center}a{color:#fff1cc}</style>
-<body><p>✦</p><p id="status">Updating · 2.1.0</p><a id="open" href="./?v=2.1.0">Open game</a>
+<body><p>✦</p><p id="status">Updating · 2.1.1</p><a id="open" href="./?v=2.1.1">Open game</a>
 <script>
 const pref=localStorage.getItem('boardgames.language.v1');
 if(pref==='zh'||(!pref&&/^zh(?:[-_]|$)/i.test(navigator.language))){
  document.documentElement.lang='zh-CN';
  document.title='更新 · avalon';
- document.getElementById('status').textContent='正在更新 · 2.1.0';
+ document.getElementById('status').textContent='正在更新 · 2.1.1';
  document.getElementById('open').textContent='打开游戏';
 }
 </script>
-<script data-update data-release="2.1.0">// The bootstrap is embedded in the HTML. An older service worker can otherwise
+<script data-update data-release="2.1.1">// The bootstrap is embedded in the HTML. An older service worker can otherwise
 // keep serving its original install.js even after a new release is published.
 (() => {
   const entry=document.currentScript;
