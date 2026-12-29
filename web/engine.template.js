@@ -33,6 +33,7 @@ window.createAvalonTable = function(saved) {
   }
   // BUNDLED_MODULES
   const {rooms,dispatch,tick,qr}=load('./rooms');
+  const {resumeTable}=load('./recovery');
   const table=()=>rooms.values().next().value;
   const journal=[];
   function apply(entry,replay=false) {
@@ -61,9 +62,9 @@ window.createAvalonTable = function(saved) {
   }
   for(const entry of saved||[]) apply(entry,true);
   if(saved?.length&&table()) {
-    for(const p of table().players) if(p.token) p.seen=Date.now();
+    resumeTable(table());
   }
-  return {journal, qr, table, run(command) {
+  return {journal, qr, table, resumeGuests:()=>resumeTable(table()), run(command) {
     return apply({at:Date.now(),r:[],command});
   }};
 };

@@ -113,3 +113,9 @@ body.home main{display:grid;align-items:center}
 .corner{position:absolute;width:17px;height:17px;border-top:1.5px solid #ecc788;border-left:1.5px solid #ecc788;border-radius:8px 0 0;pointer-events:none}
 .corner:before{content:"";position:absolute;top:4px;left:4px;background:#e2c287;transform:rotate(45deg);width:4px;height:4px}
 .tl{top:5px;left:5px}.tr{top:5px;right:5px;transform:rotate(90deg)}.bl{bottom:5px;left:5px;transform:rotate(-90deg)}.br{bottom:5px;right:5px;transform:rotate(180deg)}
+
+#connection:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:5px auto 12px;padding:0 12px}
+#connection button,.portal .resume{min-height:44px;color:var(--gold);border-radius:10px}
+.portal .resume{width:100%;margin:16px 0 0;overflow-wrap:anywhere}
+.portal .waiting{text-align:center}
+dialog .recoveryPin{font-size:24px;text-align:center;letter-spacing:.15em}

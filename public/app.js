@@ -13,8 +13,11 @@ const savedAlias=localStorage.avalonAlias||legacyAlias();
 let automaticName=isRolledName(savedAlias,localStorage.avalonAliasAuto??'');
 let name=automaticName?randomName():savedAlias;
 let code=new URL(location.href).searchParams.get('room')||'';
-let session=web?web.resume:JSON.parse(sessionStorage.avalonSeat||'null');
-if(code&&session?.code!==code) session=null;
+const lanSeats=web?null:seatMemory('avalonSeat',GAME.id+'.lan');
+let session=web?web.resume:lanSeats.tab();
+if(code&&session?.code!==code)session=null;
+if(!web&&code&&!session)session=lanSeats.recent(d=>d.code===code);
+if(session&&!web)lanSeats.save(session);
 let st=null,net=null,ip,connected=false,polling=false,busy=false,sound=localStorage.avalonSound!=='0';
 const hotspotIP='172.20.10.1';
 let manualIP=false;
@@ -48,14 +51,14 @@ function soundFx(freq=520) {
 }
 async function api(payload) {
   if(web)return web.api(payload);
-  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout?.(6000)});
-  if(!r.ok) throw Error();
-  const data=await r.json();
+  const data=await lanRequest(payload);
   if(!connected) {connected=true;bar()}
   return data;
 }
-function clearRoom() {
-  session=st=null;if(!web)sessionStorage.removeItem('avalonSeat');
+function clearRoom(forget=true) {
+  session=st=null;
+  lanSeats?.release(forget);
+  releaseScreen();
   cleanURL();
   code='';modal.close();render();
 }
@@ -70,14 +73,25 @@ async function request(type,params={}) {
   const submit=opening&&$('[data-do="'+type+'"]');
   if(submit){submit.disabled=true;submit.textContent=type==='solo'?tr("正在准备…"):`${tr("正在连接")} `+web.lines[web.route][0]+'…'}
   try {
-    const data=await api({...session,type,serial:st?.serial,rev:st?.rev,...params});
-    if(type==='poll'&&old!==session) return;
+    const data=await api({token:session?.token,code:session?.code,type,serial:st?.serial,rev:st?.rev,...params});
+    if(old!==session)return;
+    if(data.recoveryCode)return displayCode(params.target,data.recoveryCode);
+    if(data.needsCode&&$('#recoveryCode')){
+      $('#recoveryField').hidden=false;
+      $('#recoveryCode').focus();
+    }
+    if(type==='poll'&&!data.expired&&!data.error)lanSeats?.touch();
     if(data.left||(data.expired&&session)) clearRoom();
     if(data.error) {toast(tr(data.error));return}
     if(!data.state||st&&data.state.rev<st.rev) return;
     const s=data.state;
+    if(!st&&type==='poll')cleanURL();
     if(data.token) {
-      session={code:s.code,token:data.token};if(!web)sessionStorage.avalonSeat=JSON.stringify(session);
+      if(data.token!==session?.token){
+        session={code:s.code,token:data.token,name:name.trim()};
+        lanSeats?.save(session);
+        keepScreenAwake();
+      }
       if(['create','join','solo'].includes(type)) {localStorage.avalonAlias=name;localStorage.avalonAliasAuto=automaticName?name:"";modal.close();cleanURL()}
     }
     const phaseChanged=st?.serial!==s.serial||st?.phase!==s.phase;
@@ -94,7 +108,8 @@ async function request(type,params={}) {
     if(updated)devices();
     if(phaseChanged&&window.innerWidth<=820)window.scrollTo(0,0);
   }catch(e){
-    if(!(e instanceof TypeError||e.name==='TimeoutError')) console.error(e);
+    if(old!==session)return;
+    if(!web&&!(e instanceof TypeError||e.name==='AbortError'))console.error(e);
     connected=false;bar();
     if(type!=='poll') toast(web?tr(e.message):phone?tr("无法连接，请确认开房手机保持游戏界面，所有人连接同一 Wi-Fi。"):tr("无法连接牌桌，请检查网络后重试"));
   }finally {
@@ -113,6 +128,8 @@ function openModal(title,body,wide=false) {
 function joinOpen(){
   openModal(tr("加入房间"),`<label for="joinName">${tr("玩家昵称")}</label><input id="joinName" maxlength="10" value="${esc(name)}" placeholder="${tr("输入昵称")}">
     <label for="code">${tr("房间号")}</label><input id="code" inputmode="numeric" maxlength="4" placeholder="0000" value="${esc(code)}">
+    <div id="recoveryField" hidden><label for="recoveryCode">${bi('房主提供的恢复码','Recovery code from host')}</label>
+      <input id="recoveryCode" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="00000000"></div>
     ${btn('join',tr("进入房间"),'gold block')}<p class="small">${web?`${tr("当前线路为")} `+web.lines[web.route][0]+tr("，请和房主保持一致。"):tr("请使用房主分享的局域网地址，并连接同一网络。")}</p>`);
   $('#code').focus();
 }
@@ -184,7 +201,15 @@ async function handle(action){
       if(busy)return;
       web.setRoute(i);modal.close();home();return;
     case 'joinOpen':return joinOpen();
-    case 'join':name=$('#joinName').value;code=$('#code').value.trim();if(!/^\d{4}$/.test(code)) return toast(tr("请输入 4 位房间号"));return request(op,{name,code});
+    case 'join':return joinSeat();
+    case 'resume':return resumeSeat(lastSeat());
+    case 'retry':return wakeRoom(true);
+    case 'pause':case 'forget':
+      if(busy)return;
+      web?.detach(op==='forget');
+      return clearRoom(op==='forget');
+    case 'requestCode':return requestCode();
+    case 'recover':return request(op,{target:arg});
     case 'close':return modal.close();
     case 'bot':return request(op);
     case 'hotspot':return useIP(hotspotIP);
@@ -410,7 +435,7 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'||e.isComposing) return;
   const id=e.target.id;
   if(id==='phoneIP')handle('setIP');
-  if(['code','joinName'].includes(id))handle('join');
+  if(['code','joinName','recoveryCode'].includes(id))handle('join');
 });
 async function network(){
   if(web)return;
@@ -423,6 +448,7 @@ async function network(){
 $('#lights').innerHTML=Array.from({length:28},()=>`<i style="left:${Math.random()*100}%;top:${Math.random()*94}%;animation-delay:-${Math.random()*9}s"></i>`).join('');
 if(web)window.addEventListener('avalonstatus',bar);
 translateRecords(ROLES,TEAM_NAME,REASON_TEXT);
+listenForReconnect();
 footer();render();network();
 if(session)request('poll');
 else if(code)joinOpen();

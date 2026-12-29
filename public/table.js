@@ -72,6 +72,7 @@ function notice(){
 function bar(){
   const status=web?.status()||(connected?'局域网':'连接中');
   const offline=['连接中','等待房主'].includes(status);
+  if(typeof recoveryBar==='function')recoveryBar(offline);
   const badge=st?(web?.solo?bi('本机','Solo'):st.code):tr(status);
   const tool=(id,glyph,label)=>btn(id,icon(glyph)+'<span class="sr">'+label+'</span>','circle');
   $('#bar').innerHTML=`<div class="network" title="${tr(status)}">
@@ -86,6 +87,15 @@ function bar(){
   $('#bar [data-do="sound"]').setAttribute('aria-pressed',String(sound));
 }
 function home(){
+  if(typeof session!=='undefined'&&session){
+    main.innerHTML='<div class="portal">'+sheet(`<h2>${bi('正在恢复房间','Reconnecting to room')} ${esc(session.code)}</h2>
+      <p class="small" role="status">${bi('正在自动重试。请确认房主已回到游戏页面。','Retrying automatically. Ask the host to return to the game.')}</p>
+      ${btn('retry',bi('立即重连','Reconnect'),'gold block')}
+      ${btn('pause',bi('返回首页','Home'),'outline block')}
+      ${btn('forget',bi('清除本机座位记录','Forget this seat'),'plain block')}`,'welcome waiting')+'</div>';
+    return;
+  }
+  const previous=typeof lastSeat==='function'?lastSeat():null;
   const crown=flourish.replace('<!-- crest -->',GAME.crest);
   const title=bi(GAME.zh,GAME.title);
   const subtitle=bi(GAME.title.toUpperCase(),GAME.tag);
@@ -96,6 +106,7 @@ function home(){
     ${sheet(`<label for="name">${bi('玩家昵称','Nickname')}</label>
     <div class="aliasBox">${GAME.avatar()}<input id="name" maxlength="10" autocapitalize="off" autocomplete="off" value="${esc(name)}" placeholder="${bi('输入昵称','Enter a name')}">
       ${btn('random',icon('dice')+'<span class="sr">'+bi('随机昵称','Random name')+'</span>','plain')}</div>
+    ${previous?btn('resume',bi('回到房间 ','Resume room ')+esc(previous.code)+' · '+esc(previous.name||bi('原座位','My seat')),'resume outline'):''}
     ${actions}`,'welcome')}
     ${web&&!web.onlyLocal?btn('lines',icon('wifi')+bi('联机线路','Server')+' · '+web.lines[web.route][0]+'　⌄','routeSelect'):''}
     <div class="facts"><span>${icon('group')}${GAME.seats}${bi(' 人',' players')}</span><i>✦</i><span>${icon('time')}${GAME.duration}${bi(' 分钟',' min')}</span><i>✦</i><span>${icon('mask')}${bi(...GAME.genre)}</span></div>

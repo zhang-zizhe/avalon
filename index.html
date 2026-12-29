@@ -7,19 +7,20 @@
 <title>Avalon · The Round Table</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="Avalon · 5–10 players · English / 中文 · Online, iPhone LAN, desktop LAN and offline practice.">
-<link rel="stylesheet" href="public/style.css?v=2.0.2">
-<link rel="stylesheet" href="public/table.css?v=2.0.2">
+<link rel="stylesheet" href="public/style.css?v=2.1.0">
+<link rel="stylesheet" href="public/table.css?v=2.1.0">
 <link rel="icon" href="public/moon.svg">
-<script defer src="public/config.js?v=2.0.2"></script>
-<script defer src="public/en.js?v=2.0.2"></script>
-<script defer src="public/data.js?v=2.0.2"></script>
-<script defer src="public/table.js?v=2.0.2"></script>
-<script defer src="web/mqtt.min.js?v=2.0.2"></script>
-<script defer src="web/crypto.js?v=2.0.2"></script>
-<script defer src="web/engine.js?v=2.0.2"></script>
-<script defer src="web/online.js?v=2.0.2"></script>
-<script defer src="public/app.js?v=2.0.2"></script>
-<script data-release="2.0.2">// The bootstrap is embedded in the HTML. An older service worker can otherwise
+<script defer src="public/config.js?v=2.1.0"></script>
+<script defer src="public/en.js?v=2.1.0"></script>
+<script defer src="public/data.js?v=2.1.0"></script>
+<script defer src="public/table.js?v=2.1.0"></script>
+<script defer src="public/reconnect.js?v=2.1.0"></script>
+<script defer src="web/mqtt.min.js?v=2.1.0"></script>
+<script defer src="web/crypto.js?v=2.1.0"></script>
+<script defer src="web/engine.js?v=2.1.0"></script>
+<script defer src="web/online.js?v=2.1.0"></script>
+<script defer src="public/app.js?v=2.1.0"></script>
+<script data-release="2.1.0">// The bootstrap is embedded in the HTML. An older service worker can otherwise
 // keep serving its original install.js even after a new release is published.
 (() => {
   const entry=document.currentScript;
@@ -45,6 +46,7 @@
 <body>
 <div id="land"></div><div id="lights" aria-hidden="true"></div>
 <header id="bar"></header>
+<div id="connection" hidden></div>
 <main></main>
 <footer id="foot"></footer>
 <dialog id="modal"></dialog>

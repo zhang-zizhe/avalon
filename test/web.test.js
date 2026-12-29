@@ -7,7 +7,7 @@ const {resolve}=require('node:path');
 const vm=require('node:vm');
 const {EventEmitter}=require('node:events');
 const read=file=>readFileSync(resolve(__dirname,'..',file),'utf8');
-const js=['web/crypto.js','web/engine.js','web/online.js'].map(read);
+const js=['public/reconnect.js','web/crypto.js','web/engine.js','web/online.js'].map(read);
 
 const home='https://example.org/avalon/';
 
@@ -15,7 +15,9 @@ function network(t) {
   const routes=new Map(), traffic=[],clients=new Set();
   const timers=new Set();
   t.after(()=>{for(const timer of timers)clearInterval(timer)});
-  function browser(url=home,storage=new Map()) {
+  const profiles=new WeakMap();
+  function browser(url=home,storage=new Map(),shared=profiles.get(storage)||new Map()) {
+    profiles.set(storage,shared);
     const mqtt={connect(line){
       const c=new EventEmitter();
       clients.add(c);
@@ -42,7 +44,8 @@ function network(t) {
     }};
     let elapsed=0;
     const box={Date:class extends Date{static now(){return Date.now()+elapsed}},navigator:{},location:new URL(url),document:{querySelector:()=>null,addEventListener(){}},
-      localStorage:{},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,x)=>storage.set(k,x),removeItem:k=>storage.delete(k)},
+      localStorage:{get length(){return shared.size},key:i=>[...shared.keys()][i],
+        getItem:k=>shared.get(k),setItem:(k,x)=>shared.set(k,x),removeItem:k=>shared.delete(k)},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,x)=>storage.set(k,x),removeItem:k=>storage.delete(k)},
       window:{mqtt,dispatchEvent(){}},crypto:webcrypto,btoa,atob,URL,URLSearchParams,TextEncoder,TextDecoder,
       setTimeout,clearInterval,setInterval:(fn,n)=>{const id=setInterval(fn,n);timers.add(id);return id},Event};
     const ctx=vm.createContext(box);
@@ -88,4 +91,107 @@ test('Offline practice starts with a legal five-seat table and four bots',async 
   assert.equal(r.state.players.filter(p=>p.bot).length,4);
   assert.equal((await web.api({code:r.state.code,token:r.token,type:'manage',command:{type:'start'}})).state.phase,'reveal');
   assert.ok(!/<script [^>]*src=|url\(art\//.test(read('downloads/avalon.html')));
+});
+
+test('Saved seat survives a QR rescan, manual entry and a stale socket, then expires on leave',async t=>{
+  const {browser,clients}=network(t);
+  const host=browser().web;
+  const first=await host.api({type:'create',name:'Host'});
+  const code=first.state.code,link=host.invite();
+  const shared=new Map();
+  const guest=browser(link,new Map(),shared).web;
+  const joined=await guest.api({type:'join',code,name:'Kai'});
+  const old=[...clients].at(-1);
+  old.topics.clear(); // still "connected" even though no deliveries will arrive
+  const pending=guest.api({type:'poll'});
+  await new Promise(r=>setTimeout(r,100));
+  guest.reconnect(true);
+  assert.equal((await pending).state.me,joined.state.me);
+  old.emit('close');
+  assert.equal(guest.status(),'EMQX');
+  assert.equal(browser(link.replace('#key=','#key=other'),new Map(),shared).web.resume,null);
+  const manual=browser(home,new Map(),shared).web;
+  assert.equal(manual.matchingSeat(code,'Kai').token,joined.token);
+  assert.equal(manual.matchingSeat(code,'Else'),null);
+  const again=browser(link,new Map(),shared).web;
+  assert.equal(again.resume.token,joined.token);
+  const back=await again.api({type:'poll',...again.resume});
+  assert.equal(back.state.me,joined.state.me);
+  assert.equal(back.state.players.length,2);
+  assert.ok(back.state.players.every(p=>p.online));
+  await again.api({type:'leave'});
+  assert.equal(browser(link,new Map(),shared).web.resume,null);
+  assert.equal((await host.api({type:'poll',code,token:first.token})).state.players.length,1);
+});
+
+test('Recovery requires the host and an offline seat, and revokes the old device mid-game',async t=>{
+  const {create,advance}=network(t).browser();
+  const engine=create();
+  const first=engine.run({type:'create',name:'Host'});
+  const code=first.state.code;
+  const join=(name,recoveryCode)=>engine.run({type:'join',name,code,recoveryCode});
+  const player=join('Kai');
+  const token=player.token,target=player.state.me;
+  for(let i=0;i<3;i++)join('Test'+i);
+  const host=(type,props={})=>engine.run({type,code,token:first.token,...props});
+  const issue=()=>host('recover',{target});
+  const poll=()=>engine.run({type:'poll',code,token});
+  const start=host('manage',{command:{type:'start'}});
+  assert.ok(!start.error,start.error);
+  const before=poll().state;
+  assert.ok(issue().error);
+  advance(20000);
+  host('poll');engine.run();
+  assert.ok(host('poll').state.players.find(p=>p.id===target).online);
+  advance(26000);
+  host('poll');engine.run();
+  assert.ok(!host('poll').state.players.find(p=>p.id===target).online);
+  assert.ok(join('Kai').needsCode);
+  assert.ok(engine.run({type:'recover',code,target,token:engine.table().players.at(-1).token}).error);
+  const pin=issue().recoveryCode;
+  assert.match(pin,/^\d{8}$/);
+  assert.ok(!JSON.stringify(host('poll').state).includes('recoveryCode'));
+  assert.ok(!join('Kai','wrong').state);
+  assert.ok(!join('Test1',pin).state);
+  const recovered=join('Kai',pin);
+  assert.notEqual(recovered.token,token);
+  assert.equal(recovered.state.me,target);
+  assert.deepEqual(recovered.state.game.me,before.game.me);
+  assert.equal(recovered.state.players.length,5);
+  assert.ok(recovered.state.players.find(p=>p.id===target).online);
+  assert.ok(poll().expired);
+  assert.ok(!join('Kai',pin).state);
+  const restored=create(JSON.parse(JSON.stringify(engine.journal)));
+  const next=restored.run({type:'poll',code,token:recovered.token});
+  assert.equal(next.state.me,target);
+  assert.ok(restored.run({type:'poll',code,token}).expired);
+});
+
+test('Reconnecting cancels unused codes and limits their lifetime and guesses',()=>{
+  const {dispatch,rooms,tick}=require('../rooms');
+  const first=dispatch({type:'create',name:'Host'});
+  const code=first.state.code;
+  const peer=dispatch({type:'join',code,name:'Kai'});
+  const g=rooms.get(code),p=g.players[1];
+  function offline(){
+    p.seen-=47000;
+    if(g.room)g.room.members[p.id].lastSeen=p.seen;
+    tick();
+  }
+  const issue=()=>dispatch({type:'recover',code,target:peer.state.me,token:first.token}).recoveryCode;
+  const tryCode=recoveryCode=>dispatch({type:'join',code,name:'Kai',recoveryCode});
+  offline();
+  const old=issue();
+  dispatch({type:'poll',code,token:peer.token});
+  offline();
+  assert.ok(tryCode(old).needsCode);
+  const bad=issue();
+  for(let i=0;i<5;i++)assert.ok(tryCode('00000000').needsCode);
+  assert.ok(tryCode(bad).needsCode);
+  const expired=issue();
+  p.recovery.until=Date.now()-1;
+  assert.ok(tryCode(expired).needsCode);
+  assert.equal(tryCode(issue()).state.me,peer.state.me);
+  assert.ok(dispatch({type:'poll',code,token:peer.token}).expired);
+  rooms.delete(code);
 });

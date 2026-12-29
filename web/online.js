@@ -11,9 +11,7 @@ window.AvalonWeb=(()=>{
   const page=new URL(location.href);
   const invitePin=new URLSearchParams(page.hash.slice(1)).get('key');
   const storageKey='avalon.web.v1:'+page.pathname;
-  const read=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey))}catch{return null}};
-  const remove=()=>{try{sessionStorage.removeItem(storageKey)}catch{}};
-  const saved=read();
+  const memory=seatMemory(storageKey,storageKey.split(':')[0]);
   const invited=page.searchParams.get('room');
   const selected=Number(page.searchParams.get('line')??localStorage.avalonLine);
   let route=lines[selected]?selected:0;
@@ -27,13 +25,23 @@ window.AvalonWeb=(()=>{
   const validatePub=k=>typeof k==='string'&&/^[A-Za-z0-9+/]{87}=$/.test(k);
   const idOK=s=>typeof s==='string'&&/^[a-f0-9]{24}$/.test(s);
   const C=window.AvalonCrypto;
-  let active,started=false;
+  let active;
+  const matches=d=>!invited||invited===d.code&&(!invitePin||invitePin===(d.hostPub||d.ident?.pub));
+  const recent=()=>!onlyLocal&&memory.recent(matches);
+  const tab=memory.tab();
+  // Only a pinned invite may resume a guest without an explicit choice.
+  let saved=tab&&matches(tab)?tab:invited&&invitePin&&
+    memory.recent(d=>!d.owner&&matches(d)&&d.route===route);
+  const seat=d=>d?{code:d.code,token:d.token}:null;
+  function select(d){saved=d;return seat(d)}
+  function matchingSeat(code,name) {
+    return memory.recent(d=>d.code===code&&d.name===name.trim()&&d.route===route&&
+      (invited!==code||!invitePin||matches(d)));
+  }
   const emit=()=>window.dispatchEvent(new Event('avalonstatus'));
   function persist(s) {
-    if(!s.data.token||active!==s) return;
-    try {
-      sessionStorage.setItem(storageKey,JSON.stringify({...s.data,journal:s.engine?.journal}));
-    } catch { s.noSave=true }
+    if(!s.data.token||active!==s)return;
+    if(!memory.save({...s.data,journal:s.engine?.journal}))s.noSave=true;
   }
   function run(s,command) {
     const rev=s.engine.table()?.rev;
@@ -44,23 +52,34 @@ window.AvalonWeb=(()=>{
   function stop(s) {
     if(!s)return;
     clearInterval(s.clock);
-    clearInterval(s.reconnect);
+    clearInterval(s.watchdog);
     s.closed=true;
     s.client?.end(true);
-    s.lock?.release().catch(()=>{});
     if(active===s)active=null;
     emit();
   }
-  async function keepAwake(s) {
-    if(!s?.engine||document.hidden||!navigator.wakeLock||s.lock&&!s.lock.released)return;
-    try{s.lock=await navigator.wakeLock.request('screen')}catch{}
+  function detach(forget=false) {
+    memory.release(forget);
+    saved=null;
+    stop(active);
   }
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden||!active)return;
-    keepAwake(active);
-    if(active.client&&!active.client.connected) active.client.reconnect();
-    active.nextPoll=0;
-  });
+  function reconnect(force=false) {
+    const s=active;
+    if(!s||s.closed||!memory.check())return;
+    s.nextPoll=0;
+    if(s.data.solo||!s.client||!s.data.token)return;
+    if(!force&&s.connected&&s.client.connected)return;
+    if(!s.connected&&Date.now()-s.connectingAt<500)return;
+    // A thawed WebSocket can still report connected even though the broker
+    // has discarded it. Start a clean subscription and fence late callbacks.
+    s.offlineAt ||= Date.now();
+    const old=s.client;
+    s.connected=false;
+    s.client=null;
+    old.end(true);
+    transport(s);
+    emit();
+  }
 
   function transport(s) {
     const d=s.data;
@@ -71,25 +90,35 @@ window.AvalonWeb=(()=>{
       connectTimeout:8500,clean:true,reconnectPeriod:2500,keepalive:20,
       resubscribe:false,queueQoSZero:false,timerVariant:'native'
     });
+    const live=()=>!s.closed&&client===s.client;
+    s.connectingAt=Date.now();
     s.publish=(topic,data)=>{
-      if(client.connected&&!s.closed)client.publish(topic,JSON.stringify(data),{qos:1,retain:false});
+      if(live()&&client.connected)client.publish(topic,JSON.stringify(data),{qos:1,retain:false});
     };
     s.discover=()=>s.publish(inbox,{find:d.device});
     s.send=env=>s.publish(inbox,{from:d.device,pub:d.ident.pub,env});
     s.reply=(dev,packet)=>s.publish(base+'/guest/'+dev,packet);
     client.on('connect',()=>{
+      if(!live())return;
       client.subscribe(d.owner?[inbox,replies]:[replies],{qos:1},(err,grants)=>{
-        if(err||!client.connected||s.closed||grants?.some(x=>x.qos===128))return;
+        if(err||!client.connected||!live()||grants?.some(x=>x.qos===128))return;
+        if(d.owner&&s.offlineAt){
+          s.engine.resumeGuests();
+          s.lastTick=Date.now();
+        }
         s.connected=true;
+        s.offlineAt=0;
+        s.failures=0;
+        if(s.pending)s.send(s.pending.env);
         s.nextPoll=0;
         if(!d.rid||s.probing)s.discover();
         emit();
       });
     });
-    client.on('close',()=>{s.connected=false;emit()});
+    client.on('close',()=>{if(live()){s.offlineAt ||= Date.now();s.connected=false;emit()}});
     client.on('error',()=>{});
     client.on('message',(topic,bytes)=>{
-      if(s.closed||bytes.length>200000)return;
+      if(!live()||bytes.length>200000)return;
       let packet;
       try {packet=JSON.parse(new TextDecoder().decode(bytes))}catch{return}
       if(!packet)return;
@@ -107,6 +136,7 @@ window.AvalonWeb=(()=>{
           }
         } else if(!d.owner&&s.key&&packet.env) {
           C.open(s.key,packet.env).then(msg=>{
+            if(!live())return;
             if(msg.kind==='closed'&&msg.rid===d.rid&&msg.to===d.device) {
               s.closedByOwner=true;
               s.pending?.resolve({expired:true,error:'房主已关闭房间'});
@@ -128,7 +158,7 @@ window.AvalonWeb=(()=>{
     if(known&&known.pub!==pub)return;
     const key=s.keys.get(from)||await C.deriveKey(s.priv,pub);
     const msg=await C.open(key,packet.env);
-    if(s.closed||!msg||msg.kind!=='request'||msg.rid!==d.rid||msg.from!==from||
+    if(s.closed||!memory.check()||!msg||msg.kind!=='request'||msg.rid!==d.rid||msg.from!==from||
        !Number.isSafeInteger(msg.seq)||msg.seq<1||!msg.command)return;
     const peer=d.members[from], a=msg.command;
     if(peer&&peer.pub!==pub)return;
@@ -140,7 +170,7 @@ window.AvalonWeb=(()=>{
     if(!['join','poll','answer','leave'].includes(a.type))return;
     let body,member=peer;
     if(a.type==='join'&&!peer) {
-      body=run(s,{type:'join',name:a.name,code:d.code});
+      body=run(s,{type:'join',name:a.name,code:d.code,recoveryCode:a.recoveryCode});
       if(body.token){
         member=d.members[from]={pub,token:body.token,seq:msg.seq};
         s.keys.set(from,key);
@@ -148,6 +178,7 @@ window.AvalonWeb=(()=>{
     } else if(peer) {
       const type=a.type==='join'?'poll':a.type;
       body=run(s,{...a,type,token:peer.token,code:d.code});
+      if(a.type==='join'&&body.state)body.token=from;
     } else body={expired:true,error:'座位已失效，请重新加入'};
     if(member) {
       member.seq=msg.seq;
@@ -163,13 +194,13 @@ window.AvalonWeb=(()=>{
   }
   async function rpc(s,cmd) {
     const d=s.data;
-    if(!s.connected)throw Error('正在重新连接，请稍后重试');
+    if(!s.connected||s.closed||!memory.check())throw Error('正在重新连接，请稍后重试');
     const seq=++d.seq;
     const {token,code,...command}=cmd;
     if(cmd.type!=='poll') persist(s);
     const env=await C.seal(s.key,{kind:'request',from:d.device,rid:d.rid,seq,command});
     let result;
-    s.pending={seq,resolve:reply=>{result=reply}};
+    s.pending={seq,env,resolve:reply=>{result=reply}};
     try {
       for(let i=0;i<2&&!result&&!s.closed;i++) {
         s.send(env);
@@ -177,12 +208,17 @@ window.AvalonWeb=(()=>{
       }
       if(!result)throw Error('房主暂时没有响应，请让房主回到游戏页面');
       s.responded=true;
+      s.failures=0;
       s.nextPoll=Date.now()+1200;
       emit();
       return result;
     } finally {
-      if(!result){s.responded=false;emit()}
       s.pending=null;
+      if(!result&&!s.closed){
+        s.responded=false;
+        if(++s.failures>=2)reconnect(true);
+        emit();
+      }
     }
   }
   function enqueue(s,a) {
@@ -191,7 +227,12 @@ window.AvalonWeb=(()=>{
     return job;
   }
   function session(data) {
-    return {data,keys:new Map(),last:new Map(),nextPoll:0,queue:Promise.resolve(),connected:false};
+    const s={data,keys:new Map(),last:new Map(),nextPoll:0,queue:Promise.resolve(),connected:false,failures:0};
+    if(!data.solo)s.watchdog=setInterval(()=>{
+      if(s.closed||!s.data.token||document.hidden||!s.client)return;
+      if(!s.connected&&Date.now()-s.connectingAt>15000)reconnect(true);
+    },3000);
+    return s;
   }
   async function ready(s) {
     if(!crypto.subtle||!window.mqtt)throw Error('请用 Safari 打开 HTTPS 网页，或选择本机试玩');
@@ -201,9 +242,18 @@ window.AvalonWeb=(()=>{
     if(!await until(()=>s.connected,10500))throw Error('线路连接超时，请在首页换一条线路');
   }
   function startReferee(s) {
-    keepAwake(s);
+    s.lastTick=Date.now();
     s.clock=setInterval(()=>{
       if(s.closed||(!s.data.solo&&!s.connected))return;
+      const now=Date.now();
+      if(now-s.lastTick>5000){
+        if(!memory.check())return;
+        s.engine.resumeGuests();
+        if(!s.data.solo)reconnect(true);
+        s.lastTick=now;
+        return;
+      }
+      s.lastTick=now;
       // Keep the owner of the page as referee, even after Safari suspends it.
       const g=s.engine.table();
       const owner=g?.players.find(p=>p.id===g.host);
@@ -214,7 +264,7 @@ window.AvalonWeb=(()=>{
   async function openRoom(a) {
     const solo=a.type==='solo'||onlyLocal;
     for(let attempt=0;attempt<4;attempt++){
-      const s=active=session({owner:true,solo,route,device:random(),rid:random(),members:{}});
+      const s=active=session({owner:true,name:a.name.trim(),solo,route,device:random(),rid:random(),members:{}});
       try{
         s.engine=window.createAvalonTable();
         let result=s.engine.run({type:'create',name:a.name});
@@ -238,7 +288,7 @@ window.AvalonWeb=(()=>{
     throw Error('房号分配失败，请重试');
   }
   async function joinRoom(a) {
-    const s=active=session({owner:false,code:a.code,device:random(),route,seq:0});
+    const s=active=session({owner:false,name:a.name.trim(),code:a.code,device:random(),route,seq:0});
     try{
       s.pin=invited===a.code?invitePin:null;
       await ready(s);
@@ -248,35 +298,39 @@ window.AvalonWeb=(()=>{
       }
       if(!s.data.rid)throw Error('找不到房间，请确认房号、线路以及房主是否在线');
       s.key=await C.deriveKey(s.priv,s.data.hostPub);
-      const result=await enqueue(s,{type:'join',name:a.name});
-      if(result.error){stop(s);return result}
-      s.data.token=result.token;
+      // Save before publishing. If the first reply is lost, polling with this
+      // exact identity recovers the accepted join instead of adding a player.
+      s.data.token=s.data.device;
       persist(s);
-      return result;
+      const result=await enqueue(s,{type:'join',name:a.name,recoveryCode:a.recoveryCode});
+      if(result.error){detach(true);return result}
+      s.data.token=result.token||s.data.device;
+      persist(s);
+      return {...result,token:s.data.token};
     }catch(e){stop(s);throw e}
   }
   async function restore() {
     const {journal,...data}=saved;
+    saved=null;
     const s=active=session(data);
     route=data.route;
     if(data.owner)s.engine=window.createAvalonTable(journal);
+    if(!data.owner)data.seq+=1000000;
+    persist(s);
     if(!data.solo) {
       s.priv=await C.importPrivate(data.ident.priv);
-      if(!data.owner){
-        s.key=await C.deriveKey(s.priv,data.hostPub);
-        s.data.seq+=1000000;
-        persist(s);
-      }
+      if(!data.owner)s.key=await C.deriveKey(s.priv,data.hostPub);
+      if(s.closed)return;
       transport(s);
     }
     if(data.owner)startReferee(s);
   }
-  const resume=saved&&(!invited||invited===saved.code&&(!invitePin||invitePin===(saved.hostPub||saved.ident?.pub)))?
-    {code:saved.code,token:saved.token}:null;
   async function api(a) {
     if(a.type==='create'||a.type==='solo')return openRoom(a);
     if(a.type==='join')return joinRoom(a);
-    if(!active&&resume&&!started){started=true;await restore()}
+    if(!active&&saved){
+      try{await restore()}catch(e){stop(active);throw e}
+    }
     const s=active;
     if(!s)return {expired:true,error:'请重新加入房间'};
     if(a.type==='qr')return {svg:s.engine?.qr(a.url)||makeQR(a.url)};
@@ -289,17 +343,16 @@ window.AvalonWeb=(()=>{
         }));
         await wait(250);
       }
-      remove();stop(s);return {left:true};
+      if(active===s)detach(true);
+      return {left:true};
     }
-    if(s.closedByOwner){remove();stop(s);return {expired:true,error:'房主已关闭房间'}}
+    if(s.closedByOwner){detach(true);return {expired:true,error:'房主已关闭房间'}}
     if(!s.data.owner&&a.type==='poll'&&a.rev!==undefined&&Date.now()<s.nextPoll)return {};
-    let result;
-    if(s.data.owner)result=run(s,a);
-    else if(a.type==='leave'){
-      if(s.connected)await enqueue(s,a).catch(()=>{});
-      result={left:true};
-    } else result=await enqueue(s,a);
-    if(result.expired||result.left){remove();stop(s)}
+    const result=s.data.owner?run(s,a):await enqueue(s,a);
+    if(active===s){
+      if(result.expired||result.left)detach(true);
+      else if(a.type==='poll')memory.touch();
+    }
     return result;
   }
   function makeQR(url){return window.createAvalonTable().qr(url)}
@@ -318,7 +371,7 @@ window.AvalonWeb=(()=>{
     if(active.responded===false)return '等待房主';
     return lines[active.data.route][0];
   }
-  return {api,invite,resume,onlyLocal,lines,status, get route(){return route},
+  return {api,invite,resume:seat(saved),recent,matchingSeat,select,reconnect,detach,onlyLocal,lines,status, get route(){return route},
     get solo(){return !!active?.data.solo},get owner(){return !!active?.data.owner},
     get noSave(){return active?.noSave},setRoute(i){if(!active&&lines[i]){route=i;localStorage.avalonLine=i}}
   };

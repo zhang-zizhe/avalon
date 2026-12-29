@@ -1,5 +1,6 @@
 'use strict';
 const {randomInt,randomUUID}=require('node:crypto');
+const {issueCode,recoverSeat}=require('./recovery');
 const QRCode=require('./vendor/QRCode');
 // 房间（大厅 + 对局）状态机：只在房主设备上运行。纯逻辑，可在 Node 中测试。
 const G=require('./game');
@@ -270,12 +271,22 @@ function dispatch(a,port,ips){
   }else{
     if(!g)return {expired:true,error:'找不到房间，请核对房间号'};
     const r=g.room;
-    if(a.type==='join')p=link(g,a.name);
+    if(a.type==='join') {
+      const recovered=recoverSeat(g,a);
+      if(recovered?.player) {
+        p=recovered.player;
+        return {state:state(g,p),token:p.token};
+      }
+      if(recovered)return recovered;
+      p=link(g,a.name);
+    }
     else{
       p=g.players.find(q=>q.token&&q.token===a.token);
       if(!p)return {expired:true,error:'座位已失效，请重新加入'};
       p.seen=r.members[p.id].lastSeen=Date.now();
       if(!p.online){p.online=true;g.rev++}
+      delete p.recovery;
+      if(a.type==='recover')return issueCode(g,p,a.target);
       if(a.type==='poll')return g.rev===a.rev?{}:{state:state(g,p)};
       if(a.type==='leave'){
         if(p.id===g.host)rooms.delete(g.code);

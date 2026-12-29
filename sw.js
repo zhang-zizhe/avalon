@@ -1,5 +1,5 @@
-const version='avalon-static-2.0.2';
-const release='2.0.2';
+const version='avalon-static-2.1.0';
+const release='2.1.0';
 const files=[
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const files=[
   "./public/en.js",
   "./public/data.js",
   "./public/table.js",
+  "./public/reconnect.js",
   "./web/mqtt.min.js",
   "./web/crypto.js",
   "./web/engine.js",

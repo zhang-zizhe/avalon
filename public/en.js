@@ -1,5 +1,9 @@
 'use strict';
 const english={
+  "仅房主可为离线玩家生成恢复码": "Only the host can issue a code for an offline seat.",
+  "该座位已离线，请向房主索取恢复码": "This seat is offline. Ask the host for a recovery code.",
+  "恢复码无效或已过期，请让房主重新生成": "Invalid or expired code. Ask the host for a new one.",
+  "该昵称仍在线。若刚换设备，请等原座位离线后再试": "Name still online. If you changed devices, wait for the old seat to go offline and retry.",
   "正在准备…": "Preparing…",
   "正在连接": "Connecting to",
   "无法连接，请确认开房手机保持游戏界面，所有人连接同一 Wi-Fi。": "Cannot connect. Keep the host iPhone on the game screen and use the same Wi-Fi.",

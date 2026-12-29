@@ -49,7 +49,7 @@ before += '<meta name="apple-mobile-web-app-capable" content="yes">\n'
 before += '<meta name="description" content="'+package['description']+'">\n'
 after = '</head>' + source.split('</head>')[1]
 styles = ['public/style.css','public/table.css']
-ui = ['public/config.js','public/en.js','public/data.js','public/table.js']
+ui = ['public/config.js','public/en.js','public/data.js','public/table.js','public/reconnect.js']
 scripts = ui+['web/mqtt.min.js','web/crypto.js','web/engine.js','web/online.js','public/app.js']
 icon = 'public/'+package['icon']
 tags = ''.join(f'<link rel="stylesheet" href="{path}?v={version}">\n' for path in styles)
@@ -94,7 +94,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([sys.executable,str(root/'iphone/build.py'),tmp],check=True)
     shutil.copyfile(Path(tmp)/(game+'.zip'),out/(game+'.zip'))
 with ZipFile(out/(game+'-lan.zip'),'w',ZIP_DEFLATED) as archive:
-    for f in ['game.js','rooms.js','server.js','start.bat','start.command','package.json','RULES.md','LAN.md','NOTICE.md']:
+    for f in ['game.js','recovery.js','rooms.js','server.js','start.bat','start.command','package.json','RULES.md','LAN.md','NOTICE.md']:
         archive.write(root/f,game+'/'+f)
     for folder in [public,root/'vendor']:
         for f in sorted(folder.rglob('*')):

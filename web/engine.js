@@ -1377,6 +1377,10 @@ if(typeof module!=='undefined')module.exports={ROLES, TEAM_NAME, SETUP, MIN_PLAY
 modules["./public/en"] = function(require,module){
 'use strict';
 const english={
+  "仅房主可为离线玩家生成恢复码": "Only the host can issue a code for an offline seat.",
+  "该座位已离线，请向房主索取恢复码": "This seat is offline. Ask the host for a recovery code.",
+  "恢复码无效或已过期，请让房主重新生成": "Invalid or expired code. Ask the host for a new one.",
+  "该昵称仍在线。若刚换设备，请等原座位离线后再试": "Name still online. If you changed devices, wait for the old seat to go offline and retry.",
   "正在准备…": "Preparing…",
   "正在连接": "Connecting to",
   "无法连接，请确认开房手机保持游戏界面，所有人连接同一 Wi-Fi。": "Cannot connect. Keep the host iPhone on the game screen and use the same Wi-Fi.",
@@ -1787,9 +1791,71 @@ function viewFor(g, id) {
 
 module.exports={...data, teamOf, newGame, forceStart, act, knowledge, viewFor};
 };
+modules["./recovery"] = function(require,module){
+'use strict';
+const {randomInt, randomUUID}=require('node:crypto');
+
+// Avalon separates device ids from seat ids. Never use a nickname as proof
+// of ownership, and never put a recovery code or a token in a player view.
+function device(g,seat) {
+  return g.room ? g.players.find(p=>p.id===seat?.dev) : seat;
+}
+function eligible(g,p) {
+  return p && p.id!==g.host && p.token && !p.online && !p.bot && !p.ghost;
+}
+function issueCode(g,actor,target) {
+  const seat=(g.room||g).players.find(s=>s.id===target);
+  const p=device(g,seat);
+  if(actor.id!==g.host || !eligible(g,p)) return {error:'仅房主可为离线玩家生成恢复码'};
+  p.recovery={code:String(randomInt(10000000,100000000)),until:Date.now()+120000,tries:5,seat:target};
+  g.rev++;
+  return {recoveryCode:p.recovery.code};
+}
+
+// A successful exchange rotates the credential in place, preserving every
+// reference to the player, including pending choices and hidden cards.
+function recoverSeat(g,a) {
+  if(typeof a.name!=='string')return null;
+  const seat=(g.room||g).players.find(s=>s.name===a.name.trim());
+  const p=device(g,seat);
+  if(!eligible(g,p)) {
+    if(a.recoveryCode)return {error:'恢复码无效或已过期，请让房主重新生成'};
+    if(p?.token && !p.bot)return {error:'该昵称仍在线。若刚换设备，请等原座位离线后再试'};
+    return null;
+  }
+  const key=p.recovery;
+  const invalid={needsCode:true,error:'恢复码无效或已过期，请让房主重新生成'};
+  if(!a.recoveryCode)return {needsCode:true,error:'该座位已离线，请向房主索取恢复码'};
+  if(!key || key.seat!==seat.id || key.until<=Date.now() || !key.tries)return invalid;
+  if(key.code!==a.recoveryCode){
+    key.tries--;
+    g.rev++;
+    return invalid;
+  }
+  delete p.recovery;
+  p.token=randomUUID();
+  p.online=true;
+  p.seen=Date.now();
+  if(g.room)g.room.members[p.id].lastSeen=p.seen;
+  g.rev++;
+  return {player:p};
+}
+
+// Browser-hosted referees can be suspended together with their network.
+// Give previously connected guests a chance to resubscribe before ticking.
+function resumeTable(g,now=Date.now()) {
+  if(!g)return;
+  for(const p of g.players)if(p.online && p.token){
+    p.seen=now;
+    if(g.room)g.room.members[p.id].lastSeen=now;
+  }
+}
+module.exports={issueCode,recoverSeat,resumeTable};
+};
 modules["./rooms"] = function(require,module){
 'use strict';
 const {randomInt,randomUUID}=require('node:crypto');
+const {issueCode,recoverSeat}=require('./recovery');
 const QRCode=require('./vendor/QRCode');
 // 房间（大厅 + 对局）状态机：只在房主设备上运行。纯逻辑，可在 Node 中测试。
 const G=require('./game');
@@ -2060,12 +2126,22 @@ function dispatch(a,port,ips){
   }else{
     if(!g)return {expired:true,error:'找不到房间，请核对房间号'};
     const r=g.room;
-    if(a.type==='join')p=link(g,a.name);
+    if(a.type==='join') {
+      const recovered=recoverSeat(g,a);
+      if(recovered?.player) {
+        p=recovered.player;
+        return {state:state(g,p),token:p.token};
+      }
+      if(recovered)return recovered;
+      p=link(g,a.name);
+    }
     else{
       p=g.players.find(q=>q.token&&q.token===a.token);
       if(!p)return {expired:true,error:'座位已失效，请重新加入'};
       p.seen=r.members[p.id].lastSeen=Date.now();
       if(!p.online){p.online=true;g.rev++}
+      delete p.recovery;
+      if(a.type==='recover')return issueCode(g,p,a.target);
       if(a.type==='poll')return g.rev===a.rev?{}:{state:state(g,p)};
       if(a.type==='leave'){
         if(p.id===g.host)rooms.delete(g.code);
@@ -2145,6 +2221,7 @@ function tick(now=Date.now()){
 module.exports={ONLINE_MS, cleanName, createRoom, playerByDev, isOnline, deviceMessage, playerAction, hostCommand, viewFor,rooms,dispatch,tick,qr};
 };
   const {rooms,dispatch,tick,qr}=load('./rooms');
+  const {resumeTable}=load('./recovery');
   const table=()=>rooms.values().next().value;
   const journal=[];
   function apply(entry,replay=false) {
@@ -2173,9 +2250,9 @@ module.exports={ONLINE_MS, cleanName, createRoom, playerByDev, isOnline, deviceM
   }
   for(const entry of saved||[]) apply(entry,true);
   if(saved?.length&&table()) {
-    for(const p of table().players) if(p.token) p.seen=Date.now();
+    resumeTable(table());
   }
-  return {journal, qr, table, run(command) {
+  return {journal, qr, table, resumeGuests:()=>resumeTable(table()), run(command) {
     return apply({at:Date.now(),r:[],command});
   }};
 };

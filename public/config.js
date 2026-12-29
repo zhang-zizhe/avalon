@@ -37,6 +37,6 @@ const GAME={
     ]
   ],
   "crest": "<path fill=\"#f8d696\" d=\"M133 30h4l2-27-4-3-4 3zm-12 1h28l4-4v8h-16v9h-4v-9h-16v-8z\"/><circle cx=\"135\" cy=\"45\" r=\"3\" fill=\"#efd29b\"/>",
-  "version": "2.0.2",
+  "version": "2.1.0",
   avatar:()=>'<i class="sigil" aria-hidden="true">♞</i>'
 };

@@ -24,7 +24,7 @@
     return cache[name] = module.exports;
   }
   // BUNDLED_MODULES
-  const {dispatch, tick} = load('./rooms');
+  const {rooms, dispatch, tick} = load('./rooms');
   const headers = {'Content-Type': 'application/json', 'X-Table-Key': key};
   let replies = [];
   let wakeLock;
@@ -35,12 +35,19 @@
   document.addEventListener('visibilitychange', stayAwake);
   document.addEventListener('click', stayAwake, {once:true});
   stayAwake();
-  setInterval(tick,300);
+  const {resumeTable}=load('./recovery');
+  let lastTick=Date.now();
+  setInterval(()=>{
+    const now=Date.now();
+    if(now-lastTick>5000)for(const g of rooms.values())resumeTable(g,now);
+    lastTick=now;
+    tick(now);
+  },300);
   // The returned batch acknowledges the preceding replies. If the connection
   // fails, resend the replies without applying the same move twice.
   while (true) {
     try {
-      const response = await fetch('/table/step',{method:'POST', headers, body:JSON.stringify(replies)});
+      const response = await fetch('/table/step',{method:'POST', headers, body:JSON.stringify(replies), signal:globalThis.AbortSignal?.timeout?.(8000)});
       if (response.status === 403) return;
       if (!response.ok) throw new Error('连接中断');
       const batch = await response.json();

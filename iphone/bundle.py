@@ -7,7 +7,7 @@ root = here.parent
 def bundle(template):
     paths = {f"./{p.stem}": p for p in sorted((root/"vendor/QRCode").glob("*.js"))}
     paths["./vendor/QRCode"] = paths.pop("./index")
-    paths.update({f"./{x}": root/(x+".js") for x in ("public/data", "public/en", "game", "rooms")})
+    paths.update({f"./{x}": root/(x+".js") for x in ("public/data", "public/en", "game", "recovery", "rooms")})
     code = []
     for key, path in paths.items():
         code.append("modules[%s] = function(require,module){\n%s\n};" %

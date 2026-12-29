@@ -8,20 +8,27 @@ Lead a quest, vote on a team and protect Merlin at the Round Table. Choose the s
 
 Use one phone per person. The app follows the device language, using Chinese for Chinese locales and English elsewhere. Switch with the top button. Restore automatic selection in the footer.
 
-[Refresh an older installation](https://zizhe.io/avalon/update.html?v=2.0.2) after your game ends. This keeps saved names and preferences.
+[Refresh an older installation](https://zizhe.io/avalon/update.html?v=2.1.0) after your game ends. This keeps saved names and preferences.
 
 ## Pick a table
 
 | Mode | How to start |
 | --- | --- |
 | [Online](https://zizhe.io/avalon/) | Choose **Create room**. Friends scan the QR code, open the invite, or use **Join room** and the same server and four-digit code. Each phone needs internet. |
-| [iPhone LAN](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.2) | Only the host needs a-Shell mini. Use one Wi-Fi network or the host’s Personal Hotspot. Guests use Safari. |
-| [Desktop LAN](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.2) | Unzip and start the included server. Join from phones on the same network. |
-| [Offline practice](https://zizhe.io/avalon/downloads/avalon-offline.zip?v=2.0.2) | Open the ZIP’s `avalon.html` on a computer or use **Practice** online. No internet needed for the downloaded practice game. |
+| [iPhone LAN](https://zizhe.io/avalon/downloads/avalon.zip?v=2.1.0) | Only the host needs a-Shell mini. Use one Wi-Fi network or the host’s Personal Hotspot. Guests use Safari. |
+| [Desktop LAN](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.1.0) | Unzip and start the included server. Join from phones on the same network. |
+| [Offline practice](https://zizhe.io/avalon/downloads/avalon-offline.zip?v=2.1.0) | Open the ZIP’s `avalon.html` on a computer or use **Practice** online. No internet needed for the downloaded practice game. |
+
+## Reconnect
+
+- Return to the game or tap **Reconnect**. If the tab closed, use **Resume room** in the same browser. Guests can also scan the same invite or enter the original room code and nickname on the same server. Do not choose **Leave** to reconnect.
+- Switched browsers or phones? After 45 seconds without contact, the host can tap **Recover offline seat**, verify the player and privately share an 8-digit code. Join with the original nickname and room code, then enter that code. It works once within 2 minutes and revokes the old device.
+- The browser keeps seat credentials and, for online hosts, a private game log on this device. Resume records expire after 2 hours of inactivity and are removed on leave or room closure when notified. Use a trusted device.
+- A suspended web or iPhone host can pause the table. Return the host to the foreground. A stopped LAN server loses its rooms. Use a desktop LAN host if all phones need to lock.
 
 ## LAN without internet
 
-**All iPhones.** Before leaving, install [a-Shell mini](https://apps.apple.com/app/id1543537943), open it once, and extract the [iPhone ZIP](https://zizhe.io/avalon/downloads/avalon.zip?v=2.0.2) in Files. Move `avalon.py` to **On My iPhone → a-Shell mini**. Enable Personal Hotspot or join a shared Wi-Fi. Once guests connect, run this in a-Shell mini and allow Local Network access.
+**All iPhones.** Before leaving, install [a-Shell mini](https://apps.apple.com/app/id1543537943), open it once, and extract the [iPhone ZIP](https://zizhe.io/avalon/downloads/avalon.zip?v=2.1.0) in Files. Move `avalon.py` to **On My iPhone → a-Shell mini**. Enable Personal Hotspot or join a shared Wi-Fi. Once guests connect, run this in a-Shell mini and allow Local Network access.
 
 ```sh
 python3 ~/Documents/avalon.py
@@ -29,7 +36,7 @@ python3 ~/Documents/avalon.py
 
 Tap **Create room**. When hosting the hotspot too, tap **My hotspot**. Guests scan the QR. If needed, check **Settings → Wi-Fi → ⓘ → Router** on a guest phone and use **Enter IP** on the host. On a normal Wi-Fi network, enter the host’s Wi-Fi IP instead. Keep the host screen awake and in the foreground. Do not refresh it. Some hotspots isolate clients. Test before travelling. [iPhone details](IPHONE.md)
 
-**Desktop host.** Install Node.js 18+ in advance. Unzip the [desktop ZIP](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.0.2), open `start.bat` on Windows or `start.command` on macOS, or run `node server.js`. Open `http://localhost:1530/` on the host and create a room. Guests scan the code or open the printed LAN URL. Allow the local firewall prompt on a trusted private network. [LAN details](LAN.md)
+**Desktop host.** Install Node.js 18+ in advance. Unzip the [desktop ZIP](https://zizhe.io/avalon/downloads/avalon-lan.zip?v=2.1.0), open `start.bat` on Windows or `start.command` on macOS, or run `node server.js`. Open `http://localhost:1530/` on the host and create a room. Guests scan the code or open the printed LAN URL. Allow the local firewall prompt on a trusted private network. [LAN details](LAN.md)
 
 ## Privacy and play
 
